@@ -5,13 +5,13 @@ metadata:
   annotations:
     controller-gen.kubebuilder.io/version: v0.21.0
   labels:
-    kube-vm.io/v1alpha1: v1alpha1
-  name: proxmoxmachines.infrastructure.kube-vm.io
+    vm-api.io/v1alpha1: v1alpha1
+  name: proxmoxmachines.infrastructure.proxmox.vm-api.io
 spec:
-  group: infrastructure.kube-vm.io
+  group: infrastructure.proxmox.vm-api.io
   names:
     categories:
-    - kubevm
+    - vm-api
     kind: ProxmoxMachine
     listKind: ProxmoxMachineList
     plural: proxmoxmachines
@@ -39,7 +39,7 @@ spec:
     name: v1alpha1
     schema:
       openAPIV3Schema:
-        description: ProxmoxMachine is one Proxmox VE QEMU VM backing one KubeVM VirtualMachine.
+        description: ProxmoxMachine is one Proxmox VE QEMU VM backing one VM API VirtualMachine.
         properties:
           apiVersion:
             description: |-
@@ -197,7 +197,7 @@ spec:
                 type: array
               staticIPPrefixLength:
                 description: |-
-                  Provider-only. Prefix length for static addresses. KubeVM addresses
+                  Provider-only. Prefix length for static addresses. VM API addresses
                   are bare IPs and Proxmox's ipconfigN needs a CIDR.
                 format: int32
                 maximum: 32
@@ -218,7 +218,7 @@ spec:
             type: object
           status:
             description: |-
-              ProxmoxMachineStatus carries the KubeVM contract paths (addresses,
+              ProxmoxMachineStatus carries the VM API contract paths (addresses,
               powerState, providerID, providerMetadata, conditions) plus this
               provider's own bookkeeping.
             properties:

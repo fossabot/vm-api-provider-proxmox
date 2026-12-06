@@ -22,7 +22,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
-	kubevmv1a1 "github.com/vmware-tanzu/vm-operator/external/kubevm/api/v1alpha1"
+	vmv1a1 "github.com/vm-api/vm-api/api/v1alpha1"
 
 	pxv1a1 "github.com/klarsmith/kubevm-provider-proxmox/api/v1alpha1"
 	"github.com/klarsmith/kubevm-provider-proxmox/internal/proxmox"
@@ -56,7 +56,7 @@ func newScheme(t *testing.T) *runtime.Scheme {
 	t.Helper()
 	s := runtime.NewScheme()
 	for _, add := range []func(*runtime.Scheme) error{
-		clientgoscheme.AddToScheme, pxv1a1.AddToScheme, kubevmv1a1.AddToScheme,
+		clientgoscheme.AddToScheme, pxv1a1.AddToScheme, vmv1a1.AddToScheme,
 	} {
 		if err := add(s); err != nil {
 			t.Fatal(err)
@@ -65,21 +65,21 @@ func newScheme(t *testing.T) *runtime.Scheme {
 	return s
 }
 
-func parentVM() *kubevmv1a1.VirtualMachine {
+func parentVM() *vmv1a1.VirtualMachine {
 	mem := resource.MustParse("2Gi")
-	return &kubevmv1a1.VirtualMachine{
+	return &vmv1a1.VirtualMachine{
 		ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: name},
-		Spec: kubevmv1a1.VirtualMachineSpec{
-			InfrastructureRef: kubevmv1a1.ObjectReference{
+		Spec: vmv1a1.VirtualMachineSpec{
+			InfrastructureRef: vmv1a1.ObjectReference{
 				APIGroup: pxv1a1.GroupName, Kind: "ProxmoxMachine", Name: name,
 			},
-			PowerState:   kubevmv1a1.PowerStateOn,
-			PowerOffMode: kubevmv1a1.PowerOpModeTrySoft,
-			InstanceType: &kubevmv1a1.InstanceTypeSpec{
-				Resources: &kubevmv1a1.ResourceSpec{CPUs: 2, Memory: &mem},
+			PowerState:   vmv1a1.PowerStateOn,
+			PowerOffMode: vmv1a1.PowerOpModeTrySoft,
+			InstanceType: &vmv1a1.InstanceTypeSpec{
+				Resources: &vmv1a1.ResourceSpec{CPUs: 2, Memory: &mem},
 			},
-			BootDisk: &kubevmv1a1.BootDiskSpec{
-				Source: kubevmv1a1.DiskSource{Image: &kubevmv1a1.ObjectReference{
+			BootDisk: &vmv1a1.BootDiskSpec{
+				Source: vmv1a1.DiskSource{Image: &vmv1a1.ObjectReference{
 					APIGroup: pxv1a1.GroupName, Kind: "ProxmoxTemplate", Name: "debian-12",
 				}},
 				SizeGiB: ptr.To[int64](10),
@@ -212,9 +212,9 @@ func isRunningWithAddress(m *pxv1a1.ProxmoxMachine) bool {
 		len(m.Status.Addresses) > 0
 }
 
-func (e *env) setParent(mut func(*kubevmv1a1.VirtualMachine)) {
+func (e *env) setParent(mut func(*vmv1a1.VirtualMachine)) {
 	e.t.Helper()
-	vm := &kubevmv1a1.VirtualMachine{}
+	vm := &vmv1a1.VirtualMachine{}
 	if err := e.c.Get(context.Background(), client.ObjectKey{Namespace: ns, Name: name}, vm); err != nil {
 		e.t.Fatal(err)
 	}
@@ -293,7 +293,7 @@ func TestCreateProvisionsAndStarts(t *testing.T) {
 
 func (e *env) parentAnnotation() string {
 	e.t.Helper()
-	vm := &kubevmv1a1.VirtualMachine{}
+	vm := &vmv1a1.VirtualMachine{}
 	if err := e.c.Get(context.Background(), client.ObjectKey{Namespace: ns, Name: name}, vm); err != nil {
 		e.t.Fatal(err)
 	}
@@ -362,18 +362,18 @@ func TestCloneTaskFailureIsReported(t *testing.T) {
 
 func TestPowerOff(t *testing.T) {
 	for _, tc := range []struct {
-		mode     kubevmv1a1.PowerOpMode
+		mode     vmv1a1.PowerOpMode
 		wantCall string
 	}{
-		{kubevmv1a1.PowerOpModeHard, "stop 100"},
-		{kubevmv1a1.PowerOpModeSoft, "shutdown 100"},
-		{kubevmv1a1.PowerOpModeTrySoft, "shutdown 100"},
+		{vmv1a1.PowerOpModeHard, "stop 100"},
+		{vmv1a1.PowerOpModeSoft, "shutdown 100"},
+		{vmv1a1.PowerOpModeTrySoft, "shutdown 100"},
 	} {
 		t.Run(string(tc.mode), func(t *testing.T) {
 			e := newEnv(t)
 			e.until("running", 20, isRunningWithAddress)
-			e.setParent(func(vm *kubevmv1a1.VirtualMachine) {
-				vm.Spec.PowerState = kubevmv1a1.PowerStateOff
+			e.setParent(func(vm *vmv1a1.VirtualMachine) {
+				vm.Spec.PowerState = vmv1a1.PowerStateOff
 				vm.Spec.PowerOffMode = tc.mode
 			})
 			m := e.until("stopped", 10, hasReason(pxv1a1.ConditionInfrastructureReady, pxv1a1.ReasonStopped))
@@ -384,7 +384,7 @@ func TestPowerOff(t *testing.T) {
 				t.Errorf("calls = %v, want [%s]", calls, tc.wantCall)
 			}
 
-			e.setParent(func(vm *kubevmv1a1.VirtualMachine) { vm.Spec.PowerState = kubevmv1a1.PowerStateOn })
+			e.setParent(func(vm *vmv1a1.VirtualMachine) { vm.Spec.PowerState = vmv1a1.PowerStateOn })
 			e.until("running again", 10, isRunningWithAddress)
 		})
 	}
@@ -394,9 +394,9 @@ func TestSoftPowerOffFailsWhenGuestRefuses(t *testing.T) {
 	e := newEnv(t)
 	e.until("running", 20, isRunningWithAddress)
 	e.px.GuestRefusesShutdown = true
-	e.setParent(func(vm *kubevmv1a1.VirtualMachine) {
-		vm.Spec.PowerState = kubevmv1a1.PowerStateOff
-		vm.Spec.PowerOffMode = kubevmv1a1.PowerOpModeSoft
+	e.setParent(func(vm *vmv1a1.VirtualMachine) {
+		vm.Spec.PowerState = vmv1a1.PowerStateOff
+		vm.Spec.PowerOffMode = vmv1a1.PowerOpModeSoft
 	})
 	m := e.until("UpToDate=TaskFailed", 10, hasReason(pxv1a1.ConditionUpToDate, pxv1a1.ReasonTaskFailed))
 	if e.px.CallsWithPrefix("stop") != nil {
@@ -478,7 +478,7 @@ func TestVMMovedOutOfPoolIsLeftAlone(t *testing.T) {
 	e.px.VMs[firstID].Pool = "production"
 	before := len(e.px.Calls)
 
-	e.setParent(func(vm *kubevmv1a1.VirtualMachine) { vm.Spec.PowerState = kubevmv1a1.PowerStateOff })
+	e.setParent(func(vm *vmv1a1.VirtualMachine) { vm.Spec.PowerState = vmv1a1.PowerStateOff })
 	e.until("OutsidePool", 3, hasReason(pxv1a1.ConditionInfrastructureReady, pxv1a1.ReasonOutsidePool))
 
 	e.deleteMachine()
@@ -503,9 +503,9 @@ func TestNotAdoptedWithoutBackReference(t *testing.T) {
 
 func TestUnsupportedFieldsAreReported(t *testing.T) {
 	e := newEnv(t)
-	e.setParent(func(vm *kubevmv1a1.VirtualMachine) {
+	e.setParent(func(vm *vmv1a1.VirtualMachine) {
 		vm.Spec.InstanceType.Name = "large"
-		vm.Spec.Disks = []kubevmv1a1.DiskSpec{{Name: "data", Source: kubevmv1a1.DiskSource{Blank: true}}}
+		vm.Spec.Disks = []vmv1a1.DiskSpec{{Name: "data", Source: vmv1a1.DiskSource{Blank: true}}}
 	})
 	m := e.until("UnsupportedByProvider", 20,
 		hasReason(pxv1a1.ConditionUpToDate, pxv1a1.ReasonUnsupportedByProvider))
@@ -517,8 +517,8 @@ func TestUnsupportedFieldsAreReported(t *testing.T) {
 
 func TestStaticAddressNeedsPrefixLength(t *testing.T) {
 	e := newEnv(t)
-	e.setParent(func(vm *kubevmv1a1.VirtualMachine) {
-		vm.Spec.Network = &kubevmv1a1.NetworkSpec{Interfaces: []kubevmv1a1.NetworkInterfaceSpec{
+	e.setParent(func(vm *vmv1a1.VirtualMachine) {
+		vm.Spec.Network = &vmv1a1.NetworkSpec{Interfaces: []vmv1a1.NetworkInterfaceSpec{
 			{Name: "primary", Addresses: []string{"192.168.10.20"}},
 		}}
 	})
@@ -534,10 +534,10 @@ func TestStaticAddressAndPortableInterfaceName(t *testing.T) {
 	m.Spec.StaticIPPrefixLength = 24
 	m.Spec.Gateway = "192.168.10.1"
 	e := newEnv(t, parentVM(), m, secret())
-	e.setParent(func(vm *kubevmv1a1.VirtualMachine) {
-		vm.Spec.Network = &kubevmv1a1.NetworkSpec{
+	e.setParent(func(vm *vmv1a1.VirtualMachine) {
+		vm.Spec.Network = &vmv1a1.NetworkSpec{
 			Nameservers: []string{"1.1.1.1", "9.9.9.9"},
-			Interfaces: []kubevmv1a1.NetworkInterfaceSpec{
+			Interfaces: []vmv1a1.NetworkInterfaceSpec{
 				{Name: "primary", Addresses: []string{"192.168.10.20"}},
 			},
 		}
@@ -573,7 +573,7 @@ func TestLostStatusWriteDoesNotRepeatPowerOp(t *testing.T) {
 		{"start", func(e *env) {}, pxv1a1.OpStart, "start"},
 		{"shutdown", func(e *env) {
 			e.until("running", 20, isRunningWithAddress)
-			e.setParent(func(vm *kubevmv1a1.VirtualMachine) { vm.Spec.PowerState = kubevmv1a1.PowerStateOff })
+			e.setParent(func(vm *vmv1a1.VirtualMachine) { vm.Spec.PowerState = vmv1a1.PowerStateOff })
 		}, pxv1a1.OpShutdown, "shutdown"},
 		{"delete", func(e *env) {
 			e.until("running", 20, isRunningWithAddress)

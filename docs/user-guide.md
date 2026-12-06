@@ -1,20 +1,20 @@
 # User guide
 
-How to run virtual machines on Proxmox VE through KubeVM with this provider.
+How to run virtual machines on Proxmox VE through VM API with this provider.
 Proxmox-side preparation is in [proxmox-setup.md](proxmox-setup.md).
 
 ## The two objects
 
 A machine is two objects in the same namespace:
 
-- a **`VirtualMachine`** (`kube-vm.io/v1alpha1`), the portable description:
+- a **`VirtualMachine`** (`vm-api.io/v1alpha1`), the portable description:
   image, size, power state, network, SSH keys. This is what you edit.
-- a **`ProxmoxMachine`** (`infrastructure.kube-vm.io/v1alpha1`), the
+- a **`ProxmoxMachine`** (`infrastructure.proxmox.vm-api.io/v1alpha1`), the
   Proxmox half: which Proxmox, which pool, which bridge.
 
 They must name each other. The `VirtualMachine`'s `spec.infrastructureRef`
 names the `ProxmoxMachine`, and the `ProxmoxMachine` carries the annotation
-`kube-vm.io/virtual-machine: <VirtualMachine name>`. One-sided references
+`vm-api.io/virtual-machine: <VirtualMachine name>`. One-sided references
 are ignored, so nobody can claim a machine they did not create. A machine
 stuck in `NotAdopted` almost always has a missing or misspelled annotation.
 
@@ -65,7 +65,7 @@ and the controller never writes them:
 | `storage` | template's storage | target storage for a full clone |
 | `fullClone` | `true` | full or linked clone |
 | `bridge` | `vmbr0` | bridge for every interface in `network.interfaces` |
-| `staticIPPrefixLength` | none | prefix length for static addresses (KubeVM addresses are bare IPs) |
+| `staticIPPrefixLength` | none | prefix length for static addresses (VM API addresses are bare IPs) |
 | `gateway` | none | IPv4 gateway for static addresses |
 | `ciUser` | template's | cloud-init user |
 
@@ -123,7 +123,7 @@ state, template and the `InfrastructureReady` status as columns.
 
 ### Conditions
 
-`InfrastructureReady` and `UpToDate` are what KubeVM mirrors onto the
+`InfrastructureReady` and `UpToDate` are what VM API mirrors onto the
 `VirtualMachine`.
 
 | Reason | Condition | Means |
@@ -177,7 +177,7 @@ Resolved fields are re-applied on every reconcile:
 - cloud-init fields (`sshPublicKeys`, `nameservers`, `searchDomains`,
   `interfaces`): written to the VM at once; the guest picks them up at its
   next boot, and `UpToDate` says so while it runs. `network.hostName` is
-  immutable on the `VirtualMachine` (KubeVM's own validation), so it never
+  immutable on the `VirtualMachine` (VM API's own validation), so it never
   drifts.
 - A value Proxmox refuses (an SSH key it cannot parse, say) is reported as
   `UpToDate=False/InvalidConfiguration` with Proxmox's message, and not
@@ -226,7 +226,7 @@ deleting a whole namespace: delete the `VirtualMachine`s first.
 
 | Symptom | Look at |
 |---|---|
-| Stuck in `NotAdopted` | the `kube-vm.io/virtual-machine` annotation and `spec.infrastructureRef` |
+| Stuck in `NotAdopted` | the `vm-api.io/virtual-machine` annotation and `spec.infrastructureRef` |
 | `OutsidePool` | `spec.pool` vs the manager's `--allowed-pool`; whether someone moved the VM |
 | `InvalidConfiguration: no Proxmox template named ...` | the template's name, that it is a template, and that the token can see it (`VM.Audit` on `/vms/<id>`) |
 | Ready but no addresses | the guest agent in the guest and `agent: 1` on the template; on PVE 9 the token needs `VM.GuestAgent.Audit` |

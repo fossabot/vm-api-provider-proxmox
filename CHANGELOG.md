@@ -11,6 +11,20 @@ renames that heading to the version and date (see
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** follows VM API to its new home,
+  [vm-api/vm-api](https://github.com/vm-api/vm-api) (pinned at `4d17e64`).
+  The generic API group is now `vm-api.io` (was `kube-vm.io`), and the
+  backlink annotation is `vm-api.io/virtual-machine`.
+- **Breaking:** `ProxmoxMachine` moved to the group
+  `infrastructure.proxmox.vm-api.io` (was `infrastructure.kube-vm.io`),
+  following the upstream `infrastructure.<provider>.vm-api.io` convention.
+  There is no conversion from the old groups: install the new CRDs and
+  re-create `VirtualMachine` / `ProxmoxMachine` objects with the new
+  `apiVersion`, `infrastructureRef.apiGroup` and annotation.
+- The `make kubevm-crd` target is now `make vm-api-crd`.
+
 ## [0.1.0] - 2026-10-07
 
 First release. Built on controller-runtime v0.25 and k8s.io v0.37 (KubeVM

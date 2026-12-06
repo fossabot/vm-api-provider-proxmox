@@ -14,7 +14,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	kubevmv1a1 "github.com/vmware-tanzu/vm-operator/external/kubevm/api/v1alpha1"
+	vmv1a1 "github.com/vm-api/vm-api/api/v1alpha1"
 
 	pxv1a1 "github.com/klarsmith/kubevm-provider-proxmox/api/v1alpha1"
 )
@@ -35,14 +35,14 @@ var ErrNotMutual = errors.New("VirtualMachine does not name this object")
 // ParentOf returns the VirtualMachine this object is mutually linked to, or
 // one of the sentinel errors above.
 func ParentOf(ctx context.Context, c client.Client, obj client.Object) (
-	*kubevmv1a1.VirtualMachine, error) {
+	*vmv1a1.VirtualMachine, error) {
 
 	name := obj.GetAnnotations()[pxv1a1.AnnotationKey]
 	if name == "" {
 		return nil, ErrNotLinked
 	}
 
-	vm := &kubevmv1a1.VirtualMachine{}
+	vm := &vmv1a1.VirtualMachine{}
 	key := client.ObjectKey{Namespace: obj.GetNamespace(), Name: name}
 	if err := c.Get(ctx, key, vm); err != nil {
 		if apierrors.IsNotFound(err) {
@@ -59,7 +59,7 @@ func ParentOf(ctx context.Context, c client.Client, obj client.Object) (
 
 // Names reports whether vm's infrastructureRef names the ProxmoxMachine
 // called name.
-func Names(vm *kubevmv1a1.VirtualMachine, name string) bool {
+func Names(vm *vmv1a1.VirtualMachine, name string) bool {
 	ref := vm.Spec.InfrastructureRef
 	return ref.APIGroup == pxv1a1.GroupName && ref.Kind == Kind && ref.Name == name
 }

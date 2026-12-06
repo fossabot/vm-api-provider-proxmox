@@ -6,7 +6,7 @@
 api/v1alpha1/                 ProxmoxMachine type
 controllers/proxmoxmachine/   reconciler: controller, resolve, create, provision,
                               power, observe, addresses, delete, nudge
-controllers/controllers.go    hosts this controller and the KubeVM core on one manager
+controllers/controllers.go    hosts this controller and the VM API core on one manager
 internal/proxmox/             Client interface and the HTTP client
 internal/proxmox/proxmoxfake/ in-memory Fake and its REST Server (tests, cmd/fakepve;
                               never linked into the manager)
@@ -16,7 +16,7 @@ cmd/fakepve/                  fake Proxmox API server for local runs
 hack/pve-dev-setup.sh         prepares a throwaway PVE (pool, template, token)
 hack/mac-pve/                 real PVE in QEMU on an Apple Silicon Mac
 hack/pvels/                   read-only inspector for a PVE
-config/                       CRDs (ours + vendored KubeVM), RBAC, manager, samples
+config/                       CRDs (ours + vendored VM API), RBAC, manager, samples
 docs/findings.md              design decisions and what real Proxmox taught us
 ```
 
@@ -32,7 +32,7 @@ make run        # run the manager against the current kubectl context
 ```
 
 Those are the everyday ones; `make help` lists the rest (build, image,
-deploy, the Mac PVE targets, `kubevm-crd`).
+deploy, the Mac PVE targets, `vm-api-crd`).
 
 The module needs Go 1.26 or newer (go.mod), set by k8s.io 0.37 and
 controller-runtime 0.25. CI also builds with the newest stable Go.
@@ -48,7 +48,7 @@ controller-runtime 0.25. CI also builds with the newest stable Go.
   (`failStatusPatch`).
 - **HTTP client tests** (`internal/proxmox`) run `HTTPClient` over real HTTP
   against `proxmoxfake.Server`.
-- **envtest** (`controllers`) runs the real manager, with the KubeVM core
+- **envtest** (`controllers`) runs the real manager, with the VM API core
   and this controller, against a real API server and the fake Proxmox. It
   covers create through delete via the `VirtualMachine` only. Skipped unless
   `KUBEBUILDER_ASSETS` is set; `make test` sets it.
@@ -157,14 +157,15 @@ The first boot runs the setup and leaves the Secret at the end of
    with that version's changelog section as notes. It fails if the
    changelog has no section for the tag.
 
-## Upgrading the KubeVM dependency
+## Upgrading the VM API dependency
 
-KubeVM still lives on the `feature/kube-vm` branch of `vmware-tanzu/vm-operator`.
+VM API lives at [vm-api/vm-api](https://github.com/vm-api/vm-api); no release is
+tagged yet, so `go.mod` pins a commit on `main`.
 To move to a newer commit:
 
 ```sh
-go get github.com/vmware-tanzu/vm-operator/external/kubevm@<commit> \
-       github.com/vmware-tanzu/vm-operator/external/kubevm/controller@<commit>
-# set KUBEVM_COMMIT in the Makefile to the same commit, then:
-make kubevm-crd test
+go get github.com/vm-api/vm-api@<commit> \
+       github.com/vm-api/vm-api/controller@<commit>
+# set VM_API_COMMIT in the Makefile to the same commit, then:
+make vm-api-crd test
 ```

@@ -6,7 +6,7 @@
 #
 # The annotation on the ProxmoxMachine is required: it is this object's
 # consent to be claimed by the VirtualMachine it names.
-apiVersion: kube-vm.io/v1alpha1
+apiVersion: vm-api.io/v1alpha1
 kind: VirtualMachine
 metadata:
   name: web-01
@@ -24,7 +24,7 @@ spec:
         # apiGroup/kind are required by the schema and resolve to nothing.
         # name is read verbatim as the Proxmox TEMPLATE VM name, so the
         # template must be named DNS-subdomain style (lowercase, no "_").
-        apiGroup: infrastructure.kube-vm.io
+        apiGroup: infrastructure.proxmox.vm-api.io
         kind: ProxmoxTemplate
         name: debian-12
     sizeGiB: 20
@@ -36,17 +36,17 @@ spec:
   sshPublicKeys:
     - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleKeyReplaceMe user@example
   infrastructureRef:
-    apiGroup: infrastructure.kube-vm.io
+    apiGroup: infrastructure.proxmox.vm-api.io
     kind: ProxmoxMachine
     name: web-01
 ---
-apiVersion: infrastructure.kube-vm.io/v1alpha1
+apiVersion: infrastructure.proxmox.vm-api.io/v1alpha1
 kind: ProxmoxMachine
 metadata:
   name: web-01
   namespace: team-a
   annotations:
-    kube-vm.io/virtual-machine: web-01
+    vm-api.io/virtual-machine: web-01
 spec:
   # Provider-only fields. Nothing on VirtualMachine says which cluster, pool
   # or bridge; set them here once.

@@ -217,7 +217,7 @@ func withBridge(existing, bridge string) string {
 	return strings.Join(parts, ",")
 }
 
-// ipConfig builds ipconfigN. KubeVM addresses are bare IPs, so the prefix
+// ipConfig builds ipconfigN. VM API addresses are bare IPs, so the prefix
 // length and gateway come from the provider-only fields.
 func ipConfig(ifc pxv1a1.ProxmoxInterface, prefix int32, gateway string) string {
 	for _, a := range ifc.Addresses {

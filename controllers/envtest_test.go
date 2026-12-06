@@ -22,7 +22,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
-	kubevmv1a1 "github.com/vmware-tanzu/vm-operator/external/kubevm/api/v1alpha1"
+	vmv1a1 "github.com/vm-api/vm-api/api/v1alpha1"
 
 	pxv1a1 "github.com/klarsmith/kubevm-provider-proxmox/api/v1alpha1"
 	"github.com/klarsmith/kubevm-provider-proxmox/controllers"
@@ -30,7 +30,7 @@ import (
 	"github.com/klarsmith/kubevm-provider-proxmox/internal/proxmox/proxmoxfake"
 )
 
-// TestEndToEnd runs the real manager (KubeVM core + ProxmoxMachine
+// TestEndToEnd runs the real manager (VM API core + ProxmoxMachine
 // controller) against a real API server, with the in-memory Proxmox, and
 // drives a machine through create, power off/on, and delete using only the
 // portable VirtualMachine.
@@ -44,7 +44,7 @@ func TestEndToEnd(t *testing.T) {
 	testEnv := &envtest.Environment{
 		CRDDirectoryPaths: []string{
 			filepath.Join("..", "config", "crd", "bases"),
-			filepath.Join("..", "config", "crd", "kubevm"),
+			filepath.Join("..", "config", "crd", "vm-api"),
 		},
 		ErrorIfCRDPathMissing: true,
 	}
@@ -55,7 +55,7 @@ func TestEndToEnd(t *testing.T) {
 	scheme := runtime.NewScheme()
 	g.Expect(clientgoscheme.AddToScheme(scheme)).To(Succeed())
 	g.Expect(pxv1a1.AddToScheme(scheme)).To(Succeed())
-	g.Expect(kubevmv1a1.AddToScheme(scheme)).To(Succeed())
+	g.Expect(vmv1a1.AddToScheme(scheme)).To(Succeed())
 
 	mgr, err := ctrl.NewManager(cfg, ctrl.Options{
 		Scheme:  scheme,
@@ -84,15 +84,15 @@ func TestEndToEnd(t *testing.T) {
 		StringData: map[string]string{"url": "https://pve.test:8006", "tokenID": "a@pve!b", "tokenSecret": "c"},
 	})).To(Succeed())
 
-	g.Expect(c.Create(ctx, &kubevmv1a1.VirtualMachine{
+	g.Expect(c.Create(ctx, &vmv1a1.VirtualMachine{
 		ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: name},
-		Spec: kubevmv1a1.VirtualMachineSpec{
-			InfrastructureRef: kubevmv1a1.ObjectReference{
+		Spec: vmv1a1.VirtualMachineSpec{
+			InfrastructureRef: vmv1a1.ObjectReference{
 				APIGroup: pxv1a1.GroupName, Kind: "ProxmoxMachine", Name: name,
 			},
-			PowerState: kubevmv1a1.PowerStateOn,
-			BootDisk: &kubevmv1a1.BootDiskSpec{
-				Source: kubevmv1a1.DiskSource{Image: &kubevmv1a1.ObjectReference{
+			PowerState: vmv1a1.PowerStateOn,
+			BootDisk: &vmv1a1.BootDiskSpec{
+				Source: vmv1a1.DiskSource{Image: &vmv1a1.ObjectReference{
 					APIGroup: pxv1a1.GroupName, Kind: "ProxmoxTemplate", Name: "debian-12",
 				}},
 				SizeGiB: ptr.To[int64](10),
@@ -108,16 +108,16 @@ func TestEndToEnd(t *testing.T) {
 		Spec: pxv1a1.ProxmoxMachineSpec{CredentialsSecretRef: corev1.LocalObjectReference{Name: "pve"}},
 	})).To(Succeed())
 
-	vm := &kubevmv1a1.VirtualMachine{}
-	getVM := func() *kubevmv1a1.VirtualMachine {
+	vm := &vmv1a1.VirtualMachine{}
+	getVM := func() *vmv1a1.VirtualMachine {
 		g.Expect(c.Get(ctx, key, vm)).To(Succeed())
 		return vm
 	}
 
 	// The core mirrors readiness on its own ~10s poll of the provider object.
 	g.Eventually(getVM, 60*time.Second, 250*time.Millisecond).Should(
-		WithTransform(func(v *kubevmv1a1.VirtualMachine) bool {
-			return v.Status.Ready && v.Status.PowerState == kubevmv1a1.PowerStateOn &&
+		WithTransform(func(v *vmv1a1.VirtualMachine) bool {
+			return v.Status.Ready && v.Status.PowerState == vmv1a1.PowerStateOn &&
 				len(v.Status.Addresses) > 0 && v.Status.ProviderID == "proxmox://testcluster/100"
 		}, BeTrue()), "VirtualMachine never became ready")
 
@@ -128,16 +128,16 @@ func TestEndToEnd(t *testing.T) {
 
 	// Power off through the portable object only.
 	vm = getVM()
-	vm.Spec.PowerState = kubevmv1a1.PowerStateOff
+	vm.Spec.PowerState = vmv1a1.PowerStateOff
 	g.Expect(c.Update(ctx, vm)).To(Succeed())
 	g.Eventually(getVM, 60*time.Second, 250*time.Millisecond).Should(
-		WithTransform(func(v *kubevmv1a1.VirtualMachine) kubevmv1a1.PowerState { return v.Status.PowerState },
-			Equal(kubevmv1a1.PowerStateOff)))
+		WithTransform(func(v *vmv1a1.VirtualMachine) vmv1a1.PowerState { return v.Status.PowerState },
+			Equal(vmv1a1.PowerStateOff)))
 	g.Expect(px.CallsWithPrefix("shutdown")).To(HaveLen(1), "TrySoft (the default) is a shutdown")
 
 	// And back on.
 	vm = getVM()
-	vm.Spec.PowerState = kubevmv1a1.PowerStateOn
+	vm.Spec.PowerState = vmv1a1.PowerStateOn
 	g.Expect(c.Update(ctx, vm)).To(Succeed())
 	g.Eventually(func() string {
 		_ = c.Get(ctx, key, pm)
@@ -155,7 +155,7 @@ func TestEndToEnd(t *testing.T) {
 	}, 60*time.Second, 250*time.Millisecond).Should(BeFalse(), "Proxmox VM not destroyed")
 	g.Eventually(func() error { return c.Get(ctx, key, &pxv1a1.ProxmoxMachine{}) },
 		30*time.Second, 250*time.Millisecond).ShouldNot(Succeed())
-	g.Eventually(func() error { return c.Get(ctx, key, &kubevmv1a1.VirtualMachine{}) },
+	g.Eventually(func() error { return c.Get(ctx, key, &vmv1a1.VirtualMachine{}) },
 		30*time.Second, 250*time.Millisecond).ShouldNot(Succeed())
 }
 

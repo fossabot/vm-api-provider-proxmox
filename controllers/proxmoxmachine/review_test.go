@@ -17,7 +17,7 @@ import (
 	"k8s.io/utils/ptr"
 	ctrl "sigs.k8s.io/controller-runtime"
 
-	kubevmv1a1 "github.com/vmware-tanzu/vm-operator/external/kubevm/api/v1alpha1"
+	vmv1a1 "github.com/vm-api/vm-api/api/v1alpha1"
 
 	pxv1a1 "github.com/klarsmith/kubevm-provider-proxmox/api/v1alpha1"
 )
@@ -132,7 +132,7 @@ func TestForeignTasksDoNotBlock(t *testing.T) {
 	if c := cond(e.get(), pxv1a1.ConditionInfrastructureReady); c.Status != metav1.ConditionTrue {
 		t.Fatalf("console made the machine NotReady: %s %s", c.Reason, c.Message)
 	}
-	e.setParent(func(vm *kubevmv1a1.VirtualMachine) { vm.Spec.PowerState = kubevmv1a1.PowerStateOff })
+	e.setParent(func(vm *vmv1a1.VirtualMachine) { vm.Spec.PowerState = vmv1a1.PowerStateOff })
 	e.until("stopped", 10, hasReason(pxv1a1.ConditionInfrastructureReady, pxv1a1.ReasonStopped))
 }
 
@@ -199,13 +199,13 @@ func TestNewPowerRequestIgnoresOldBackoff(t *testing.T) {
 	e := newEnv(t)
 	e.until("running", 20, isRunningWithAddress)
 	e.px.GuestRefusesShutdown = true
-	e.setParent(func(vm *kubevmv1a1.VirtualMachine) {
-		vm.Spec.PowerState = kubevmv1a1.PowerStateOff
-		vm.Spec.PowerOffMode = kubevmv1a1.PowerOpModeSoft
+	e.setParent(func(vm *vmv1a1.VirtualMachine) {
+		vm.Spec.PowerState = vmv1a1.PowerStateOff
+		vm.Spec.PowerOffMode = vmv1a1.PowerOpModeSoft
 	})
 	e.until("Soft refused", 10, hasReason(pxv1a1.ConditionUpToDate, pxv1a1.ReasonTaskFailed))
 
-	e.setParent(func(vm *kubevmv1a1.VirtualMachine) { vm.Spec.PowerOffMode = kubevmv1a1.PowerOpModeHard })
+	e.setParent(func(vm *vmv1a1.VirtualMachine) { vm.Spec.PowerOffMode = vmv1a1.PowerOpModeHard })
 	e.until("stopped without waiting out the backoff", 10,
 		hasReason(pxv1a1.ConditionInfrastructureReady, pxv1a1.ReasonStopped))
 }
@@ -285,9 +285,9 @@ func TestSlowCloneIsNotGivenUp(t *testing.T) {
 func TestCloudInitDriftIsApplied(t *testing.T) {
 	e := newEnv(t)
 	e.until("running", 20, isRunningWithAddress)
-	e.setParent(func(vm *kubevmv1a1.VirtualMachine) {
+	e.setParent(func(vm *vmv1a1.VirtualMachine) {
 		vm.Spec.SSHPublicKeys = []string{"ssh-ed25519 NEWKEY user@example"}
-		vm.Spec.Network = &kubevmv1a1.NetworkSpec{HostName: ptr.To("renamed-01")}
+		vm.Spec.Network = &vmv1a1.NetworkSpec{HostName: ptr.To("renamed-01")}
 	})
 	m := e.until("drift applied", 10, func(m *pxv1a1.ProxmoxMachine) bool {
 		vm, _ := e.px.Get(firstID)
@@ -348,7 +348,7 @@ func TestMigratedVMIsNotReportedGone(t *testing.T) {
 func TestRejectedSSHKeyIsInvalidConfiguration(t *testing.T) {
 	e := newEnv(t)
 	e.until("running", 20, isRunningWithAddress)
-	e.setParent(func(vm *kubevmv1a1.VirtualMachine) {
+	e.setParent(func(vm *vmv1a1.VirtualMachine) {
 		vm.Spec.SSHPublicKeys = []string{"ssh-ed25519 not-base64!! user@example"}
 	})
 	var errs int
@@ -372,7 +372,7 @@ func TestRejectedSSHKeyIsInvalidConfiguration(t *testing.T) {
 
 	// A key the template cannot even be provisioned with blocks readiness.
 	e2 := newEnv(t)
-	e2.setParent(func(vm *kubevmv1a1.VirtualMachine) {
+	e2.setParent(func(vm *vmv1a1.VirtualMachine) {
 		vm.Spec.SSHPublicKeys = []string{"garbage"}
 	})
 	e2.until("InvalidConfiguration", 10,

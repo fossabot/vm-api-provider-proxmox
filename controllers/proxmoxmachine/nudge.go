@@ -10,7 +10,7 @@ import (
 
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	kubevmv1a1 "github.com/vmware-tanzu/vm-operator/external/kubevm/api/v1alpha1"
+	vmv1a1 "github.com/vm-api/vm-api/api/v1alpha1"
 
 	pxv1a1 "github.com/klarsmith/kubevm-provider-proxmox/api/v1alpha1"
 )
@@ -18,17 +18,18 @@ import (
 // StatusHashAnnotation is stamped on the parent VirtualMachine with a hash
 // of the contract status this provider last published.
 //
-// Why: the KubeVM core does not watch provider objects. It re-reads them
+// Why: the VM API core does not watch provider objects. It re-reads them
 // when the VirtualMachine changes, and polls only while the provider is
 // neither ready nor reporting addresses. A change that happens after
 // readiness (a power-off finishing, an address appearing, the VM vanishing)
 // would never reach VirtualMachine.status. The core's VirtualMachine watch
 // has no predicates, so an annotation change on the parent is enough to make
 // it re-read. See docs/findings.md, "The core does not see status changes
-// after readiness". The proper fix is proposed upstream as
-// https://github.com/vmware-tanzu/vm-operator/pull/2008; once that lands
-// and the KubeVM pin is bumped, this file can go.
-const StatusHashAnnotation = "infrastructure.kube-vm.io/provider-status-hash"
+// after readiness". The proper fix was proposed as
+// https://github.com/vmware-tanzu/vm-operator/pull/2008, before the core
+// moved to github.com/vm-api/vm-api; once the core watches provider objects
+// and the VM API pin is bumped, this file can go.
+const StatusHashAnnotation = "infrastructure.proxmox.vm-api.io/provider-status-hash"
 
 // contractHash hashes exactly the status paths the core reads.
 func contractHash(m *pxv1a1.ProxmoxMachine) string {
@@ -53,7 +54,7 @@ func contractHash(m *pxv1a1.ProxmoxMachine) string {
 
 // nudgeParent stamps the current contract hash on the parent if it differs.
 func (r *Reconciler) nudgeParent(ctx context.Context, m *pxv1a1.ProxmoxMachine,
-	parent *kubevmv1a1.VirtualMachine) error {
+	parent *vmv1a1.VirtualMachine) error {
 
 	hash := contractHash(m)
 	if parent.Annotations[StatusHashAnnotation] == hash {

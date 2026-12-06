@@ -168,7 +168,7 @@ func (r *Reconciler) pollPendingTask(ctx context.Context, m *pxv1a1.ProxmoxMachi
 	}
 	if ts.Failed() {
 		// Reported and retried with exponential backoff. For a Soft
-		// power-off this is the guest declining; the KubeVM contract says
+		// power-off this is the guest declining; the VM API contract says
 		// that fails, so it is never escalated to a hard stop.
 		r.recordTaskFailure(m, fmt.Sprintf("%s task failed: %s", op, ts.ExitStatus))
 		setCondition(m, notReady(pxv1a1.ReasonTaskFailed, r.failureMessage(m)))

@@ -8,12 +8,12 @@ import (
 )
 
 // Finalizer holds a ProxmoxMachine until its Proxmox VM has been destroyed.
-const Finalizer = "infrastructure.kube-vm.io/proxmoxmachine"
+const Finalizer = "infrastructure.proxmox.vm-api.io/proxmoxmachine"
 
 // AnnotationKey names the VirtualMachine this object belongs to. Adoption
 // needs both sides: this annotation AND the VirtualMachine's
 // spec.infrastructureRef naming this object back.
-const AnnotationKey = "kube-vm.io/virtual-machine"
+const AnnotationKey = "vm-api.io/virtual-machine"
 
 // DefaultPool is the Proxmox pool the controller is allowed to act in unless
 // the manager is started with a different --allowed-pool.
@@ -131,7 +131,7 @@ type ProxmoxMachineSpec struct {
 	// +optional
 	Bridge string `json:"bridge,omitempty"`
 
-	// Provider-only. Prefix length for static addresses. KubeVM addresses
+	// Provider-only. Prefix length for static addresses. VM API addresses
 	// are bare IPs and Proxmox's ipconfigN needs a CIDR.
 	// +kubebuilder:validation:Minimum=1
 	// +kubebuilder:validation:Maximum=32
@@ -162,7 +162,7 @@ type ProxmoxMachineAddress struct {
 	Address string `json:"address"`
 }
 
-// ProxmoxMachineStatus carries the KubeVM contract paths (addresses,
+// ProxmoxMachineStatus carries the VM API contract paths (addresses,
 // powerState, providerID, providerMetadata, conditions) plus this
 // provider's own bookkeeping.
 type ProxmoxMachineStatus struct {
@@ -242,7 +242,7 @@ const (
 	OpDelete   = "Delete"
 )
 
-// Condition types read by the KubeVM core.
+// Condition types read by the VM API core.
 const (
 	ConditionInfrastructureReady = "InfrastructureReady"
 	ConditionUpToDate            = "UpToDate"
@@ -267,17 +267,17 @@ const (
 	ReasonPaused                = "Paused"
 )
 
-// +kubebuilder:metadata:labels="kube-vm.io/v1alpha1=v1alpha1"
+// +kubebuilder:metadata:labels="vm-api.io/v1alpha1=v1alpha1"
 // +kubebuilder:object:root=true
 // +kubebuilder:subresource:status
-// +kubebuilder:resource:scope=Namespaced,shortName=pxm,categories=kubevm
+// +kubebuilder:resource:scope=Namespaced,shortName=pxm,categories=vm-api
 // +kubebuilder:printcolumn:name="VMID",type=integer,JSONPath=`.status.vmid`
 // +kubebuilder:printcolumn:name="State",type=string,JSONPath=`.status.powerState`
 // +kubebuilder:printcolumn:name="Template",type=string,JSONPath=`.spec.template`
 // +kubebuilder:printcolumn:name="Ready",type=string,JSONPath=`.status.conditions[?(@.type=="InfrastructureReady")].status`
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
 
-// ProxmoxMachine is one Proxmox VE QEMU VM backing one KubeVM VirtualMachine.
+// ProxmoxMachine is one Proxmox VE QEMU VM backing one VM API VirtualMachine.
 type ProxmoxMachine struct {
 	metav1.TypeMeta   `json:",inline"`
 	metav1.ObjectMeta `json:"metadata,omitempty"`

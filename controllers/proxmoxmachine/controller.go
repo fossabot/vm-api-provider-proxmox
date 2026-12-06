@@ -2,7 +2,7 @@
 
 // Package proxmoxmachine reconciles a ProxmoxMachine into a Proxmox VE VM.
 //
-// Split like the AWS provider the KubeVM guide describes (controller /
+// Split like the AWS provider the VM API guide describes (controller /
 // create / observe / power / addresses / delete) because Proxmox has the
 // same kinds of problem: every state change is an asynchronous task, VM
 // names are not unique, and /cluster/nextid can race.
@@ -31,7 +31,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	kubevmv1a1 "github.com/vmware-tanzu/vm-operator/external/kubevm/api/v1alpha1"
+	vmv1a1 "github.com/vm-api/vm-api/api/v1alpha1"
 
 	pxv1a1 "github.com/klarsmith/kubevm-provider-proxmox/api/v1alpha1"
 	"github.com/klarsmith/kubevm-provider-proxmox/internal/link"
@@ -39,7 +39,7 @@ import (
 )
 
 const (
-	// pollRequeueDelay matches the KubeVM core's own delay for transitional
+	// pollRequeueDelay matches the VM API core's own delay for transitional
 	// states.
 	pollRequeueDelay = 10 * time.Second
 
@@ -146,9 +146,9 @@ func (r *Reconciler) pollDelay() time.Duration {
 	return pollRequeueDelay
 }
 
-// +kubebuilder:rbac:groups=infrastructure.kube-vm.io,resources=proxmoxmachines,verbs=get;list;watch;patch;update
-// +kubebuilder:rbac:groups=infrastructure.kube-vm.io,resources=proxmoxmachines/status,verbs=get;patch;update
-// +kubebuilder:rbac:groups=kube-vm.io,resources=virtualmachines,verbs=get;list;watch;patch
+// +kubebuilder:rbac:groups=infrastructure.proxmox.vm-api.io,resources=proxmoxmachines,verbs=get;list;watch;patch;update
+// +kubebuilder:rbac:groups=infrastructure.proxmox.vm-api.io,resources=proxmoxmachines/status,verbs=get;patch;update
+// +kubebuilder:rbac:groups=vm-api.io,resources=virtualmachines,verbs=get;list;watch;patch
 // +kubebuilder:rbac:groups="",resources=secrets,verbs=get
 
 // Reconcile drives one ProxmoxMachine towards what its parent asks for.
@@ -238,7 +238,7 @@ func (r *Reconciler) validate(m *pxv1a1.ProxmoxMachine) (reason, message string)
 	}
 	for _, ifc := range m.Spec.Interfaces {
 		if len(ifc.Addresses) > 0 && m.Spec.StaticIPPrefixLength == 0 {
-			// KubeVM addresses carry no prefix; Proxmox ipconfigN needs one.
+			// VM API addresses carry no prefix; Proxmox ipconfigN needs one.
 			return pxv1a1.ReasonInvalidConfiguration, fmt.Sprintf(
 				"interface %q has static addresses, but spec.staticIPPrefixLength is not set", ifc.Name)
 		}
@@ -350,7 +350,7 @@ func (r *Reconciler) newStatusWriter(m *pxv1a1.ProxmoxMachine) *statusWriter {
 // A conflict is retried against the object's current resourceVersion, but
 // only when the stored status is still the one this reconcile started
 // from: then the conflicting write touched something else (usually the
-// KubeVM core adding its owner reference). If the status itself moved on,
+// VM API core adding its owner reference). If the status itself moved on,
 // this reconcile worked from a stale copy and its decisions (a reserved
 // VMID, say) must not overwrite newer ones; the conflict is returned and
 // the object reconciled afresh. Without the retry the first reconcile
@@ -433,7 +433,7 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 		For(&pxv1a1.ProxmoxMachine{}).
 		// Spec edits bump the generation; the core's status writes and our
 		// own nudge annotation do not, and must not cost a Proxmox round.
-		Watches(&kubevmv1a1.VirtualMachine{},
+		Watches(&vmv1a1.VirtualMachine{},
 			handler.EnqueueRequestsFromMapFunc(machineForVirtualMachine),
 			builder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		Complete(r)
@@ -442,7 +442,7 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 // machineForVirtualMachine maps a VirtualMachine edit to the ProxmoxMachine
 // it names.
 func machineForVirtualMachine(_ context.Context, o client.Object) []reconcile.Request {
-	vm, ok := o.(*kubevmv1a1.VirtualMachine)
+	vm, ok := o.(*vmv1a1.VirtualMachine)
 	if !ok {
 		return nil
 	}

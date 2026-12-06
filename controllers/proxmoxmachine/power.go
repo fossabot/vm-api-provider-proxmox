@@ -8,15 +8,15 @@ import (
 
 	ctrl "sigs.k8s.io/controller-runtime"
 
-	kubevmv1a1 "github.com/vmware-tanzu/vm-operator/external/kubevm/api/v1alpha1"
+	vmv1a1 "github.com/vm-api/vm-api/api/v1alpha1"
 
 	pxv1a1 "github.com/klarsmith/kubevm-provider-proxmox/api/v1alpha1"
 	"github.com/klarsmith/kubevm-provider-proxmox/internal/proxmox"
 )
 
 const (
-	powerOn  = kubevmv1a1.PowerStateOn
-	powerOff = kubevmv1a1.PowerStateOff
+	powerOn  = vmv1a1.PowerStateOn
+	powerOff = vmv1a1.PowerStateOff
 
 	// shutdownTimeoutSeconds is how long a guest gets to shut down before
 	// Soft fails or TrySoft falls back to a hard stop.
@@ -41,7 +41,7 @@ func (r *Reconciler) applyPower(ctx context.Context, m *pxv1a1.ProxmoxMachine,
 		op   string
 		err  error
 	)
-	switch kubevmv1a1.PowerState(m.Spec.PowerState) {
+	switch vmv1a1.PowerState(m.Spec.PowerState) {
 	case powerOn:
 		if vm.Status != "stopped" {
 			return ctrl.Result{}, false, nil
@@ -53,11 +53,11 @@ func (r *Reconciler) applyPower(ctx context.Context, m *pxv1a1.ProxmoxMachine,
 		if vm.Status != "running" {
 			return ctrl.Result{}, false, nil
 		}
-		switch kubevmv1a1.PowerOpMode(m.Spec.PowerOffMode) {
-		case kubevmv1a1.PowerOpModeHard:
+		switch vmv1a1.PowerOpMode(m.Spec.PowerOffMode) {
+		case vmv1a1.PowerOpModeHard:
 			op = pxv1a1.OpStop
 			upid, err = px.Stop(ctx, vm.Node, vm.VMID)
-		case kubevmv1a1.PowerOpModeSoft:
+		case vmv1a1.PowerOpModeSoft:
 			op = pxv1a1.OpShutdown
 			upid, err = px.Shutdown(ctx, vm.Node, vm.VMID,
 				proxmox.ShutdownOptions{TimeoutSeconds: shutdownTimeoutSeconds})
