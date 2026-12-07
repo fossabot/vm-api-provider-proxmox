@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-package proxmoxmachine
+package proxmoxvirtualmachine
 
 import (
 	"context"
@@ -33,7 +33,7 @@ const (
 //     not shut down")
 //   - TrySoft -> shutdown with forceStop, which Proxmox turns into a hard
 //     stop once the timeout passes
-func (r *Reconciler) applyPower(ctx context.Context, m *pxv1a1.ProxmoxMachine,
+func (r *Reconciler) applyPower(ctx context.Context, m *pxv1a1.ProxmoxVirtualMachine,
 	px proxmox.Client, vm *proxmox.VM) (ctrl.Result, bool, error) {
 
 	var (

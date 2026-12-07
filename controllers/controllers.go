@@ -11,13 +11,13 @@ import (
 
 	vmcore "github.com/vm-api/vm-api/controller/controllers/virtualmachine"
 
-	"github.com/klarsmith/kubevm-provider-proxmox/controllers/proxmoxmachine"
+	"github.com/klarsmith/kubevm-provider-proxmox/controllers/proxmoxvirtualmachine"
 )
 
 // +kubebuilder:rbac:groups=vm-api.io,resources=virtualmachines,verbs=get;list;watch;patch
 // +kubebuilder:rbac:groups=vm-api.io,resources=virtualmachines/status,verbs=get;patch
 // +kubebuilder:rbac:groups=vm-api.io,resources=virtualmachines/finalizers,verbs=update
-// +kubebuilder:rbac:groups=infrastructure.proxmox.vm-api.io,resources=proxmoxmachines,verbs=delete
+// +kubebuilder:rbac:groups=infrastructure.proxmox.vm-api.io,resources=proxmoxvirtualmachines,verbs=delete
 
 // Options configures the controllers.
 type Options struct {
@@ -27,23 +27,23 @@ type Options struct {
 
 	// NewProxmoxClient overrides the Proxmox client (tests). Nil means the
 	// real HTTP client.
-	NewProxmoxClient proxmoxmachine.ClientFactory
+	NewProxmoxClient proxmoxvirtualmachine.ClientFactory
 
 	// PollInterval overrides the requeue delay for in-flight tasks (tests).
 	PollInterval time.Duration
 }
 
-// AddToManager adds the ProxmoxMachine controller and the VM API core
+// AddToManager adds the ProxmoxVirtualMachine controller and the VM API core
 // controller to one manager: one process, one cache, both API groups.
 func AddToManager(mgr ctrl.Manager, opts Options) error {
-	r := &proxmoxmachine.Reconciler{
+	r := &proxmoxvirtualmachine.Reconciler{
 		Client:           mgr.GetClient(),
 		AllowedPool:      opts.AllowedPool,
 		NewProxmoxClient: opts.NewProxmoxClient,
 		PollInterval:     opts.PollInterval,
 	}
 	if err := r.SetupWithManager(mgr); err != nil {
-		return fmt.Errorf("adding the ProxmoxMachine controller: %w", err)
+		return fmt.Errorf("adding the ProxmoxVirtualMachine controller: %w", err)
 	}
 	if err := vmcore.AddToManager(mgr); err != nil {
 		return fmt.Errorf("adding the VM API core controller: %w", err)

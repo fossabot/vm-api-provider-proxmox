@@ -103,4 +103,4 @@ stringData:
   # insecureSkipVerify: "true"   # self-signed test setups only
 ```
 
-Each `ProxmoxMachine` names it in `spec.credentialsSecretRef`.
+Each `ProxmoxVirtualMachine` names it in `spec.credentialsSecretRef`.

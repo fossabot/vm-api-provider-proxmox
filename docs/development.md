@@ -3,14 +3,14 @@
 ## Layout
 
 ```
-api/v1alpha1/                 ProxmoxMachine type
-controllers/proxmoxmachine/   reconciler: controller, resolve, create, provision,
+api/v1alpha1/                 ProxmoxVirtualMachine type
+controllers/proxmoxvirtualmachine/   reconciler: controller, resolve, create, provision,
                               power, observe, addresses, delete, nudge
 controllers/controllers.go    hosts this controller and the VM API core on one manager
 internal/proxmox/             Client interface and the HTTP client
 internal/proxmox/proxmoxfake/ in-memory Fake and its REST Server (tests, cmd/fakepve;
                               never linked into the manager)
-internal/link/                two-sided VirtualMachine <-> ProxmoxMachine check
+internal/link/                two-sided VirtualMachine <-> ProxmoxVirtualMachine check
 cmd/manager/                  the manager binary
 cmd/fakepve/                  fake Proxmox API server for local runs
 hack/pve-dev-setup.sh         prepares a throwaway PVE (pool, template, token)
@@ -39,7 +39,7 @@ controller-runtime 0.25. CI also builds with the newest stable Go.
 
 ## Tests
 
-- **Unit tests** (`controllers/proxmoxmachine`) drive the reconciler with
+- **Unit tests** (`controllers/proxmoxvirtualmachine`) drive the reconciler with
   controller-runtime's fake client and `proxmoxfake.Fake`. The fake models what
   the design depends on: tasks that finish over time, pool membership that
   lands only when a clone finishes, a resource listing that can lag

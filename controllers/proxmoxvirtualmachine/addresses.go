@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-package proxmoxmachine
+package proxmoxvirtualmachine
 
 import (
 	"context"
@@ -16,8 +16,8 @@ import (
 // link-local addresses are dropped. Each guest NIC is matched to a Proxmox
 // netN by MAC, so the address carries the portable interface name where
 // one was declared, and the guest's own NIC name otherwise.
-func (r *Reconciler) addresses(ctx context.Context, m *pxv1a1.ProxmoxMachine,
-	px proxmox.Client, vm *proxmox.VM) ([]pxv1a1.ProxmoxMachineAddress, error) {
+func (r *Reconciler) addresses(ctx context.Context, m *pxv1a1.ProxmoxVirtualMachine,
+	px proxmox.Client, vm *proxmox.VM) ([]pxv1a1.ProxmoxVirtualMachineAddress, error) {
 
 	ifaces, err := px.AgentInterfaces(ctx, vm.Node, vm.VMID)
 	if err != nil {
@@ -29,7 +29,7 @@ func (r *Reconciler) addresses(ctx context.Context, m *pxv1a1.ProxmoxMachine,
 	}
 	names := portableNamesByMAC(m, cfg)
 
-	var out []pxv1a1.ProxmoxMachineAddress
+	var out []pxv1a1.ProxmoxVirtualMachineAddress
 	for _, ifc := range ifaces {
 		name := ifc.Name
 		if n, ok := names[ifc.MAC]; ok {
@@ -40,7 +40,7 @@ func (r *Reconciler) addresses(ctx context.Context, m *pxv1a1.ProxmoxMachine,
 			if parsed == nil || parsed.IsLoopback() || parsed.IsLinkLocalUnicast() {
 				continue
 			}
-			out = append(out, pxv1a1.ProxmoxMachineAddress{
+			out = append(out, pxv1a1.ProxmoxVirtualMachineAddress{
 				Interface: name,
 				Type:      pxv1a1.AddressInternalIP,
 				Address:   ip.Address,
@@ -51,7 +51,7 @@ func (r *Reconciler) addresses(ctx context.Context, m *pxv1a1.ProxmoxMachine,
 }
 
 // portableNamesByMAC maps the MAC of netN to spec.interfaces[N].name.
-func portableNamesByMAC(m *pxv1a1.ProxmoxMachine, cfg map[string]string) map[string]string {
+func portableNamesByMAC(m *pxv1a1.ProxmoxVirtualMachine, cfg map[string]string) map[string]string {
 	out := map[string]string{}
 	for i, ifc := range m.Spec.Interfaces {
 		if mac := macOf(cfg[fmt.Sprintf("net%d", i)]); mac != "" {

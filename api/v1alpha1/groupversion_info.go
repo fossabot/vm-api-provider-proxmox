@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-// Package v1alpha1 contains the ProxmoxMachine API, the Proxmox VE half of a
+// Package v1alpha1 contains the ProxmoxVirtualMachine API, the Proxmox VE half of a
 // VM API VirtualMachine.
 //
 // +kubebuilder:object:generate=true
@@ -31,7 +31,7 @@ var (
 )
 
 func addKnownTypes(s *runtime.Scheme) error {
-	s.AddKnownTypes(GroupVersion, &ProxmoxMachine{}, &ProxmoxMachineList{})
+	s.AddKnownTypes(GroupVersion, &ProxmoxVirtualMachine{}, &ProxmoxVirtualMachineList{})
 	metav1.AddToGroupVersion(s, GroupVersion)
 	return nil
 }

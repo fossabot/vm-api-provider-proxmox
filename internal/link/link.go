@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-// Package link performs the two-sided adoption check: a ProxmoxMachine is
+// Package link performs the two-sided adoption check: a ProxmoxVirtualMachine is
 // only acted on when its annotation names a VirtualMachine AND that
 // VirtualMachine's spec.infrastructureRef names this object back. Same
 // pattern as kubevm-provider-container's internal/link.
@@ -20,7 +20,7 @@ import (
 )
 
 // Kind is the kind a VirtualMachine's infrastructureRef must name.
-const Kind = "ProxmoxMachine"
+const Kind = "ProxmoxVirtualMachine"
 
 // ErrNotLinked means the object carries no back-reference annotation.
 var ErrNotLinked = errors.New("no back-reference annotation")
@@ -57,7 +57,7 @@ func ParentOf(ctx context.Context, c client.Client, obj client.Object) (
 	return vm, nil
 }
 
-// Names reports whether vm's infrastructureRef names the ProxmoxMachine
+// Names reports whether vm's infrastructureRef names the ProxmoxVirtualMachine
 // called name.
 func Names(vm *vmv1a1.VirtualMachine, name string) bool {
 	ref := vm.Spec.InfrastructureRef

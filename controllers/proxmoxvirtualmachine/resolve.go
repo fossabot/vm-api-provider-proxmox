@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-package proxmoxmachine
+package proxmoxvirtualmachine
 
 import (
 	"context"
@@ -17,7 +17,7 @@ const mib = 1024 * 1024
 // persistResolved copies what the parent asks for into this object's own
 // spec, so `kubectl get pxm -o yaml` shows what the controller is acting on.
 // Provider-only fields are never touched.
-func (r *Reconciler) persistResolved(ctx context.Context, m *pxv1a1.ProxmoxMachine,
+func (r *Reconciler) persistResolved(ctx context.Context, m *pxv1a1.ProxmoxVirtualMachine,
 	parent *vmv1a1.VirtualMachine) error {
 
 	base := m.DeepCopy()
@@ -89,7 +89,7 @@ func unsupported(parent *vmv1a1.VirtualMachine) []string {
 			out = append(out, "bootDisk sources other than image")
 		}
 		if b.StorageClassName != "" {
-			out = append(out, "bootDisk.storageClassName (set spec.storage on the ProxmoxMachine)")
+			out = append(out, "bootDisk.storageClassName (set spec.storage on the ProxmoxVirtualMachine)")
 		}
 		if b.VolumeAttributesClassName != "" {
 			out = append(out, "bootDisk.volumeAttributesClassName")

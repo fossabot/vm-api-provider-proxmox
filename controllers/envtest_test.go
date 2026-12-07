@@ -30,7 +30,7 @@ import (
 	"github.com/klarsmith/kubevm-provider-proxmox/internal/proxmox/proxmoxfake"
 )
 
-// TestEndToEnd runs the real manager (VM API core + ProxmoxMachine
+// TestEndToEnd runs the real manager (VM API core + ProxmoxVirtualMachine
 // controller) against a real API server, with the in-memory Proxmox, and
 // drives a machine through create, power off/on, and delete using only the
 // portable VirtualMachine.
@@ -88,7 +88,7 @@ func TestEndToEnd(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: name},
 		Spec: vmv1a1.VirtualMachineSpec{
 			InfrastructureRef: vmv1a1.ObjectReference{
-				APIGroup: pxv1a1.GroupName, Kind: "ProxmoxMachine", Name: name,
+				APIGroup: pxv1a1.GroupName, Kind: "ProxmoxVirtualMachine", Name: name,
 			},
 			PowerState: vmv1a1.PowerStateOn,
 			BootDisk: &vmv1a1.BootDiskSpec{
@@ -102,10 +102,10 @@ func TestEndToEnd(t *testing.T) {
 
 	// Defaults (pool, bridge, fullClone) come from the CRD schema here,
 	// unlike in the unit tests.
-	g.Expect(c.Create(ctx, &pxv1a1.ProxmoxMachine{
+	g.Expect(c.Create(ctx, &pxv1a1.ProxmoxVirtualMachine{
 		ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: name,
 			Annotations: map[string]string{pxv1a1.AnnotationKey: name}},
-		Spec: pxv1a1.ProxmoxMachineSpec{CredentialsSecretRef: corev1.LocalObjectReference{Name: "pve"}},
+		Spec: pxv1a1.ProxmoxVirtualMachineSpec{CredentialsSecretRef: corev1.LocalObjectReference{Name: "pve"}},
 	})).To(Succeed())
 
 	vm := &vmv1a1.VirtualMachine{}
@@ -121,7 +121,7 @@ func TestEndToEnd(t *testing.T) {
 				len(v.Status.Addresses) > 0 && v.Status.ProviderID == "proxmox://testcluster/100"
 		}, BeTrue()), "VirtualMachine never became ready")
 
-	pm := &pxv1a1.ProxmoxMachine{}
+	pm := &pxv1a1.ProxmoxVirtualMachine{}
 	g.Expect(c.Get(ctx, key, pm)).To(Succeed())
 	g.Expect(pm.Spec.Pool).To(Equal(pxv1a1.DefaultPool))
 	g.Expect(pm.Finalizers).To(ContainElement(pxv1a1.Finalizer))
@@ -153,7 +153,7 @@ func TestEndToEnd(t *testing.T) {
 		_, exists := px.Get(100)
 		return exists
 	}, 60*time.Second, 250*time.Millisecond).Should(BeFalse(), "Proxmox VM not destroyed")
-	g.Eventually(func() error { return c.Get(ctx, key, &pxv1a1.ProxmoxMachine{}) },
+	g.Eventually(func() error { return c.Get(ctx, key, &pxv1a1.ProxmoxVirtualMachine{}) },
 		30*time.Second, 250*time.Millisecond).ShouldNot(Succeed())
 	g.Eventually(func() error { return c.Get(ctx, key, &vmv1a1.VirtualMachine{}) },
 		30*time.Second, 250*time.Millisecond).ShouldNot(Succeed())

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-package proxmoxmachine
+package proxmoxvirtualmachine
 
 // Regression tests for failure modes found in review before the first
 // commit. Each describes the scenario it guards against.
@@ -62,7 +62,7 @@ func TestCloneWithLateMarkerIsNotMistakenForAnotherVM(t *testing.T) {
 	e.px.CloneMarkerLate = true
 	e.px.TaskPolls = 3
 	lost := false
-	e.failStatusPatch = func(m *pxv1a1.ProxmoxMachine) error {
+	e.failStatusPatch = func(m *pxv1a1.ProxmoxVirtualMachine) error {
 		if !lost && m.Status.PendingOp == pxv1a1.OpClone && m.Status.PendingTask != "" {
 			lost = true
 			return apierrors.NewServiceUnavailable("etcdserver: request timed out")
@@ -93,7 +93,7 @@ func TestDeleteNeverClonesAndReleasesDeadReservation(t *testing.T) {
 	e.px.Remove(9000) // the template is gone too
 
 	e.deleteMachine()
-	e.until("deleted", 10, func(m *pxv1a1.ProxmoxMachine) bool { return m == nil })
+	e.until("deleted", 10, func(m *pxv1a1.ProxmoxVirtualMachine) bool { return m == nil })
 	if got := e.px.CallsWithPrefix("clone"); got != nil {
 		t.Errorf("delete sent a clone: %v", got)
 	}
@@ -147,7 +147,7 @@ func TestVanishedTaskIsForgotten(t *testing.T) {
 	if err := e.c.Status().Update(context.Background(), pm); err != nil {
 		t.Fatal(err)
 	}
-	e.until("running again", 5, func(m *pxv1a1.ProxmoxMachine) bool {
+	e.until("running again", 5, func(m *pxv1a1.ProxmoxVirtualMachine) bool {
 		return m.Status.PendingTask == "" && isRunningWithAddress(m)
 	})
 }
@@ -215,9 +215,9 @@ func TestDeleteIgnoresStartBackoff(t *testing.T) {
 	e := newEnv(t)
 	e.until("running", 20, isRunningWithAddress)
 	e.crashLoop()
-	e.until("start backoff", 10, func(m *pxv1a1.ProxmoxMachine) bool { return m.Status.NextAttempt != nil })
+	e.until("start backoff", 10, func(m *pxv1a1.ProxmoxVirtualMachine) bool { return m.Status.NextAttempt != nil })
 	e.deleteMachine()
-	e.until("deleted without waiting out the backoff", 10, func(m *pxv1a1.ProxmoxMachine) bool { return m == nil })
+	e.until("deleted without waiting out the backoff", 10, func(m *pxv1a1.ProxmoxVirtualMachine) bool { return m == nil })
 	if strings.Join(e.px.CallsWithPrefix("delete"), "") != "delete 100" {
 		t.Errorf("delete calls = %v", e.px.CallsWithPrefix("delete"))
 	}
@@ -234,7 +234,7 @@ func TestDeleteStopsAPausedVM(t *testing.T) {
 	e.until("running", 20, isRunningWithAddress)
 	e.px.SetStatus(firstID, "paused")
 	e.deleteMachine()
-	e.until("deleted", 20, func(m *pxv1a1.ProxmoxMachine) bool { return m == nil })
+	e.until("deleted", 20, func(m *pxv1a1.ProxmoxVirtualMachine) bool { return m == nil })
 	if got := e.px.CallsWithPrefix("stop"); len(got) != 1 {
 		t.Errorf("stop calls = %v, want exactly one before destroy", got)
 	}
@@ -264,7 +264,7 @@ func TestSlowCloneIsNotGivenUp(t *testing.T) {
 	e := newEnv(t)
 	e.px.TaskPolls = 8 // longer than cloneRefusalLimit polls
 	lost := false
-	e.failStatusPatch = func(m *pxv1a1.ProxmoxMachine) error {
+	e.failStatusPatch = func(m *pxv1a1.ProxmoxVirtualMachine) error {
 		if !lost && m.Status.PendingOp == pxv1a1.OpClone && m.Status.PendingTask != "" {
 			lost = true
 			return apierrors.NewServiceUnavailable("etcdserver: request timed out")
@@ -289,7 +289,7 @@ func TestCloudInitDriftIsApplied(t *testing.T) {
 		vm.Spec.SSHPublicKeys = []string{"ssh-ed25519 NEWKEY user@example"}
 		vm.Spec.Network = &vmv1a1.NetworkSpec{HostName: ptr.To("renamed-01")}
 	})
-	m := e.until("drift applied", 10, func(m *pxv1a1.ProxmoxMachine) bool {
+	m := e.until("drift applied", 10, func(m *pxv1a1.ProxmoxVirtualMachine) bool {
 		vm, _ := e.px.Get(firstID)
 		return strings.Contains(vm.Config["sshkeys"], "NEWKEY") && vm.Config["name"] == "renamed-01"
 	})

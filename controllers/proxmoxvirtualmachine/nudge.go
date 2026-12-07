@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-package proxmoxmachine
+package proxmoxvirtualmachine
 
 import (
 	"context"
@@ -32,7 +32,7 @@ import (
 const StatusHashAnnotation = "infrastructure.proxmox.vm-api.io/provider-status-hash"
 
 // contractHash hashes exactly the status paths the core reads.
-func contractHash(m *pxv1a1.ProxmoxMachine) string {
+func contractHash(m *pxv1a1.ProxmoxVirtualMachine) string {
 	type cond struct{ Type, Status, Reason, Message string }
 	var conds []cond
 	for _, c := range m.Status.Conditions {
@@ -53,7 +53,7 @@ func contractHash(m *pxv1a1.ProxmoxMachine) string {
 }
 
 // nudgeParent stamps the current contract hash on the parent if it differs.
-func (r *Reconciler) nudgeParent(ctx context.Context, m *pxv1a1.ProxmoxMachine,
+func (r *Reconciler) nudgeParent(ctx context.Context, m *pxv1a1.ProxmoxVirtualMachine,
 	parent *vmv1a1.VirtualMachine) error {
 
 	hash := contractHash(m)

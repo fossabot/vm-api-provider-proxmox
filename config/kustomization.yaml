@@ -5,7 +5,7 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - crd/vm-api/vm-api.io_virtualmachines.yaml
-  - crd/bases/infrastructure.proxmox.vm-api.io_proxmoxmachines.yaml
+  - crd/bases/infrastructure.proxmox.vm-api.io_proxmoxvirtualmachines.yaml
   - manager/manager.yaml
   - rbac/role.yaml
   - rbac/bindings.yaml

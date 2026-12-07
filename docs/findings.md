@@ -24,7 +24,7 @@ changed is naming:
 | core finalizer | `kube-vm.io/virtualmachine` | `vm-api.io/virtualmachine` |
 | CRD category | `kubevm` | `vm-api` |
 
-This provider followed: `ProxmoxMachine` is now in
+This provider followed: `ProxmoxVirtualMachine` is now in
 `infrastructure.proxmox.vm-api.io` (the upstream convention is
 `infrastructure.<provider>.vm-api.io`; it used to share
 `infrastructure.kube-vm.io` with the container provider). Names that live on
@@ -93,7 +93,7 @@ VirtualMachine.
 `infrastructure.proxmox.vm-api.io/provider-status-hash` on the parent
 VirtualMachine. The value is a hash of exactly the contract paths. The core's
 watch has no predicates, so the annotation change makes it re-read
-(`controllers/proxmoxmachine/nudge.go`). This needs `patch` on
+(`controllers/proxmoxvirtualmachine/nudge.go`). This needs `patch` on
 `virtualmachines`, which the manager already has because it hosts the core.
 
 **Proper fix (upstream, proposed as
@@ -181,7 +181,7 @@ on recovery.
 
 An independent review of the controller before the first commit found
 nine ways it could misbehave against a real Proxmox. All are fixed, each
-with a regression test in `controllers/proxmoxmachine/review_test.go`. For
+with a regression test in `controllers/proxmoxvirtualmachine/review_test.go`. For
 the two that could clone a second VM (1 and 2 below), the test was shown
 to fail with the fix disabled.
 
@@ -324,7 +324,7 @@ AWS (eventual consistency) and the container provider (synchronous CLI):
 
 ## Idempotency: VM names are not unique, nextid races
 
-- **Identity marker.** At clone time, `kubevm-uid=<ProxmoxMachine UID>` goes
+- **Identity marker.** At clone time, `kubevm-uid=<ProxmoxVirtualMachine UID>` goes
   on the first line of the VM `description`. The clone call writes it
   atomically with the new VM's config. Tags would be nicer, but the clone API
   does not take tags (they need a second call, which leaves a crash window),

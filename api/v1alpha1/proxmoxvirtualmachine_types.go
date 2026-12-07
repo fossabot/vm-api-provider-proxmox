@@ -7,8 +7,8 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
-// Finalizer holds a ProxmoxMachine until its Proxmox VM has been destroyed.
-const Finalizer = "infrastructure.proxmox.vm-api.io/proxmoxmachine"
+// Finalizer holds a ProxmoxVirtualMachine until its Proxmox VM has been destroyed.
+const Finalizer = "infrastructure.proxmox.vm-api.io/proxmoxvirtualmachine"
 
 // AnnotationKey names the VirtualMachine this object belongs to. Adoption
 // needs both sides: this annotation AND the VirtualMachine's
@@ -37,14 +37,14 @@ type ProxmoxInterface struct {
 	DHCP4 bool `json:"dhcp4,omitempty"`
 }
 
-// ProxmoxMachineSpec is the Proxmox-specific half of a machine.
+// ProxmoxVirtualMachineSpec is the Proxmox-specific half of a machine.
 //
 // Two kinds of field live here. "Resolved" fields are copied from the parent
 // VirtualMachine by the controller on every reconcile; edit the
 // VirtualMachine, not these. "Provider-only" fields have no portable
 // equivalent; whoever creates this object sets them once and the controller
 // never writes them.
-type ProxmoxMachineSpec struct {
+type ProxmoxVirtualMachineSpec struct {
 	// Resolved. The name of the Proxmox template VM to clone, read verbatim
 	// from spec.bootDisk.source.image.name. Fixed once a VM exists.
 	// +optional
@@ -150,8 +150,8 @@ type ProxmoxMachineSpec struct {
 // AddressInternalIP is the only address type this provider reports.
 const AddressInternalIP = "InternalIP"
 
-// ProxmoxMachineAddress is one observed guest address.
-type ProxmoxMachineAddress struct {
+// ProxmoxVirtualMachineAddress is one observed guest address.
+type ProxmoxVirtualMachineAddress struct {
 	// +optional
 	Interface string `json:"interface,omitempty"`
 
@@ -162,13 +162,13 @@ type ProxmoxMachineAddress struct {
 	Address string `json:"address"`
 }
 
-// ProxmoxMachineStatus carries the VM API contract paths (addresses,
+// ProxmoxVirtualMachineStatus carries the VM API contract paths (addresses,
 // powerState, providerID, providerMetadata, conditions) plus this
 // provider's own bookkeeping.
-type ProxmoxMachineStatus struct {
+type ProxmoxVirtualMachineStatus struct {
 	// +optional
 	// +listType=atomic
-	Addresses []ProxmoxMachineAddress `json:"addresses,omitempty"`
+	Addresses []ProxmoxVirtualMachineAddress `json:"addresses,omitempty"`
 
 	// Observed power state. Absent while a power operation is in flight.
 	// +kubebuilder:validation:Enum=PoweredOn;PoweredOff
@@ -277,21 +277,21 @@ const (
 // +kubebuilder:printcolumn:name="Ready",type=string,JSONPath=`.status.conditions[?(@.type=="InfrastructureReady")].status`
 // +kubebuilder:printcolumn:name="Age",type=date,JSONPath=`.metadata.creationTimestamp`
 
-// ProxmoxMachine is one Proxmox VE QEMU VM backing one VM API VirtualMachine.
-type ProxmoxMachine struct {
+// ProxmoxVirtualMachine is one Proxmox VE QEMU VM backing one VM API VirtualMachine.
+type ProxmoxVirtualMachine struct {
 	metav1.TypeMeta   `json:",inline"`
 	metav1.ObjectMeta `json:"metadata,omitempty"`
 
-	Spec   ProxmoxMachineSpec   `json:"spec,omitempty"`
-	Status ProxmoxMachineStatus `json:"status,omitempty"`
+	Spec   ProxmoxVirtualMachineSpec   `json:"spec,omitempty"`
+	Status ProxmoxVirtualMachineStatus `json:"status,omitempty"`
 }
 
 // +kubebuilder:object:root=true
 
-// ProxmoxMachineList is a list of ProxmoxMachine.
-type ProxmoxMachineList struct {
+// ProxmoxVirtualMachineList is a list of ProxmoxVirtualMachine.
+type ProxmoxVirtualMachineList struct {
 	metav1.TypeMeta `json:",inline"`
 	metav1.ListMeta `json:"metadata,omitempty"`
 
-	Items []ProxmoxMachine `json:"items"`
+	Items []ProxmoxVirtualMachine `json:"items"`
 }

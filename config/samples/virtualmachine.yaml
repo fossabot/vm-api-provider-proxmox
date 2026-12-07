@@ -1,10 +1,10 @@
 # A machine, as the two objects a user writes, plus the credentials Secret.
 #
-# Everything portable lives on the VirtualMachine. The ProxmoxMachine holds
+# Everything portable lives on the VirtualMachine. The ProxmoxVirtualMachine holds
 # only provider-only settings (where, which credentials); the controller fills
 # in the rest of its spec from the VirtualMachine on every reconcile.
 #
-# The annotation on the ProxmoxMachine is required: it is this object's
+# The annotation on the ProxmoxVirtualMachine is required: it is this object's
 # consent to be claimed by the VirtualMachine it names.
 apiVersion: vm-api.io/v1alpha1
 kind: VirtualMachine
@@ -37,11 +37,11 @@ spec:
     - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleKeyReplaceMe user@example
   infrastructureRef:
     apiGroup: infrastructure.proxmox.vm-api.io
-    kind: ProxmoxMachine
+    kind: ProxmoxVirtualMachine
     name: web-01
 ---
 apiVersion: infrastructure.proxmox.vm-api.io/v1alpha1
-kind: ProxmoxMachine
+kind: ProxmoxVirtualMachine
 metadata:
   name: web-01
   namespace: team-a

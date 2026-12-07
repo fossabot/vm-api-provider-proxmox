@@ -29,11 +29,11 @@ spec:
     - REPLACE_WITH_YOUR_PUBLIC_KEY
   infrastructureRef:
     apiGroup: infrastructure.proxmox.vm-api.io
-    kind: ProxmoxMachine
+    kind: ProxmoxVirtualMachine
     name: smoke-01
 ---
 apiVersion: infrastructure.proxmox.vm-api.io/v1alpha1
-kind: ProxmoxMachine
+kind: ProxmoxVirtualMachine
 metadata:
   name: smoke-01
   namespace: team-a

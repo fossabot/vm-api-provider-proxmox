@@ -39,9 +39,9 @@ named instance types, network references, IPv6 static addresses,
 
 ## How it works, briefly
 
-- You write a `VirtualMachine` and a `ProxmoxMachine` that name each other
+- You write a `VirtualMachine` and a `ProxmoxVirtualMachine` that name each other
   (two-sided link; one-sided references are ignored).
-- The controller copies the portable fields into the `ProxmoxMachine`
+- The controller copies the portable fields into the `ProxmoxVirtualMachine`
   spec, reserves a VMID, clones the template into the allowed pool, applies
   sizing and cloud-init, grows the boot disk, and starts the VM.
 - Every Proxmox operation is a task. Its UPID is recorded in status and
