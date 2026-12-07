@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-package proxmoxmachine
+package proxmoxvirtualmachine
 
 import (
 	"context"
@@ -22,7 +22,7 @@ const gib = int64(1024 * 1024 * 1024)
 // provision applies the pre-boot configuration to a freshly cloned, stopped
 // VM: sizing, native cloud-init fields, NICs, and the boot disk size. done
 // is false while a resize task is in flight.
-func (r *Reconciler) provision(ctx context.Context, m *pxv1a1.ProxmoxMachine,
+func (r *Reconciler) provision(ctx context.Context, m *pxv1a1.ProxmoxVirtualMachine,
 	px proxmox.Client, vm *proxmox.VM) (ctrl.Result, bool, error) {
 
 	cfg, err := px.Config(ctx, vm.Node, vm.VMID)
@@ -64,7 +64,7 @@ func (r *Reconciler) provision(ctx context.Context, m *pxv1a1.ProxmoxMachine,
 
 // applyDrift reconciles what may change after first boot: sizing (only
 // while stopped) and boot disk growth (any time). Returns notes for UpToDate.
-func (r *Reconciler) applyDrift(ctx context.Context, m *pxv1a1.ProxmoxMachine,
+func (r *Reconciler) applyDrift(ctx context.Context, m *pxv1a1.ProxmoxVirtualMachine,
 	px proxmox.Client, vm *proxmox.VM) ([]string, ctrl.Result, error) {
 
 	cfg, err := px.Config(ctx, vm.Node, vm.VMID)
@@ -120,7 +120,7 @@ func (r *Reconciler) applyDrift(ctx context.Context, m *pxv1a1.ProxmoxMachine,
 // growBootDisk starts a resize if the boot disk is smaller than asked for.
 // Returns the task UPID, or "" if nothing was started (or Proxmox resized
 // synchronously).
-func (r *Reconciler) growBootDisk(ctx context.Context, m *pxv1a1.ProxmoxMachine,
+func (r *Reconciler) growBootDisk(ctx context.Context, m *pxv1a1.ProxmoxVirtualMachine,
 	px proxmox.Client, vm *proxmox.VM, cfg map[string]string) (string, error) {
 
 	want := m.Spec.BootDiskSizeGiB
@@ -147,7 +147,7 @@ func (r *Reconciler) growBootDisk(ctx context.Context, m *pxv1a1.ProxmoxMachine,
 }
 
 // sizingParams returns cores/memory settings that differ from cfg.
-func sizingParams(m *pxv1a1.ProxmoxMachine, cfg map[string]string) url.Values {
+func sizingParams(m *pxv1a1.ProxmoxVirtualMachine, cfg map[string]string) url.Values {
 	p := url.Values{}
 	if c := m.Spec.CPUs; c > 0 && cfg["cores"] != strconv.Itoa(int(c)) {
 		p.Set("cores", strconv.Itoa(int(c)))
@@ -160,7 +160,7 @@ func sizingParams(m *pxv1a1.ProxmoxMachine, cfg map[string]string) url.Values {
 
 // cloudInitParams maps the portable network and SSH fields onto Proxmox's
 // native cloud-init options. Only values that differ from cfg are returned.
-func cloudInitParams(m *pxv1a1.ProxmoxMachine, cfg map[string]string) url.Values {
+func cloudInitParams(m *pxv1a1.ProxmoxVirtualMachine, cfg map[string]string) url.Values {
 	s := m.Spec
 	want := map[string]string{}
 	if s.CIUser != "" {
@@ -217,7 +217,7 @@ func withBridge(existing, bridge string) string {
 	return strings.Join(parts, ",")
 }
 
-// ipConfig builds ipconfigN. KubeVM addresses are bare IPs, so the prefix
+// ipConfig builds ipconfigN. VM API addresses are bare IPs, so the prefix
 // length and gateway come from the provider-only fields.
 func ipConfig(ifc pxv1a1.ProxmoxInterface, prefix int32, gateway string) string {
 	for _, a := range ifc.Addresses {

@@ -4,8 +4,8 @@ go 1.26.0
 
 require (
 	github.com/onsi/gomega v1.39.0
-	github.com/vmware-tanzu/vm-operator/external/kubevm v0.0.0-20260923044407-c2daa3ae87c1
-	github.com/vmware-tanzu/vm-operator/external/kubevm/controller v0.0.0-20260923044407-c2daa3ae87c1
+	github.com/vm-api/vm-api v0.0.0-20261115192843-4d17e64bf81d
+	github.com/vm-api/vm-api/controller v0.0.0-20261115192843-4d17e64bf81d
 	k8s.io/api v0.37.0
 	k8s.io/apimachinery v0.37.0
 	k8s.io/client-go v0.37.0

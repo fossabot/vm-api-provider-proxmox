@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-package proxmoxmachine
+package proxmoxvirtualmachine
 
 import (
 	"context"
@@ -21,7 +21,7 @@ import (
 // Order: finish any pending task, find (or adopt, or create) the VM, refuse
 // anything outside the allowed pool, provision before first boot, apply
 // power, then observe.
-func (r *Reconciler) converge(ctx context.Context, m *pxv1a1.ProxmoxMachine,
+func (r *Reconciler) converge(ctx context.Context, m *pxv1a1.ProxmoxVirtualMachine,
 	px proxmox.Client, unsupportedFields []string, sw *statusWriter) (ctrl.Result, error) {
 
 	if done, res, err := r.pollPendingTask(ctx, m, px); !done || err != nil {
@@ -122,7 +122,7 @@ func (r *Reconciler) converge(ctx context.Context, m *pxv1a1.ProxmoxMachine,
 
 // pollPendingTask checks the task recorded in status. done is false while
 // it is still running.
-func (r *Reconciler) pollPendingTask(ctx context.Context, m *pxv1a1.ProxmoxMachine,
+func (r *Reconciler) pollPendingTask(ctx context.Context, m *pxv1a1.ProxmoxVirtualMachine,
 	px proxmox.Client) (done bool, res ctrl.Result, err error) {
 
 	upid := m.Status.PendingTask
@@ -168,7 +168,7 @@ func (r *Reconciler) pollPendingTask(ctx context.Context, m *pxv1a1.ProxmoxMachi
 	}
 	if ts.Failed() {
 		// Reported and retried with exponential backoff. For a Soft
-		// power-off this is the guest declining; the KubeVM contract says
+		// power-off this is the guest declining; the VM API contract says
 		// that fails, so it is never escalated to a hard stop.
 		r.recordTaskFailure(m, fmt.Sprintf("%s task failed: %s", op, ts.ExitStatus))
 		setCondition(m, notReady(pxv1a1.ReasonTaskFailed, r.failureMessage(m)))
@@ -194,7 +194,7 @@ func (r *Reconciler) refreshLiveStatus(ctx context.Context, px proxmox.Client, v
 // hold: UpToDate is False (the spec is not applied), and
 // InfrastructureReady is False when the VM is not in the asked-for power
 // state, so a VM that cannot start never reads as Ready.
-func (r *Reconciler) reportBackoff(m *pxv1a1.ProxmoxMachine, vm *proxmox.VM) {
+func (r *Reconciler) reportBackoff(m *pxv1a1.ProxmoxVirtualMachine, vm *proxmox.VM) {
 	msg := r.failureMessage(m)
 	setCondition(m, upToDate(false, pxv1a1.ReasonTaskFailed, msg))
 	want := m.Spec.PowerState
@@ -211,7 +211,7 @@ func (r *Reconciler) reportBackoff(m *pxv1a1.ProxmoxMachine, vm *proxmox.VM) {
 // restarted in between. It can also be someone else's (a migration from the
 // web UI), which is equally a reason to wait. Proxmox VMs take one task at a
 // time, so a second power call would fail on the VM lock anyway.
-func (r *Reconciler) adoptActiveTask(ctx context.Context, m *pxv1a1.ProxmoxMachine,
+func (r *Reconciler) adoptActiveTask(ctx context.Context, m *pxv1a1.ProxmoxVirtualMachine,
 	px proxmox.Client, vm *proxmox.VM) (bool, error) {
 
 	tasks, err := px.ActiveTasks(ctx, vm.Node, vm.VMID)
@@ -290,7 +290,7 @@ func byID(vms []proxmox.VM, vmid int) *proxmox.VM {
 
 // vanished reports a VM that existed and is now gone. Terminal: recreating
 // it silently would hide whatever removed it.
-func (r *Reconciler) vanished(m *pxv1a1.ProxmoxMachine) (ctrl.Result, error) {
+func (r *Reconciler) vanished(m *pxv1a1.ProxmoxVirtualMachine) (ctrl.Result, error) {
 	m.Status.PowerState = ""
 	m.Status.Addresses = nil
 	setCondition(m, notReady(pxv1a1.ReasonVMGone, fmt.Sprintf(
@@ -300,7 +300,7 @@ func (r *Reconciler) vanished(m *pxv1a1.ProxmoxMachine) (ctrl.Result, error) {
 }
 
 // recordIdentity fills the contract's providerID and providerMetadata.
-func (r *Reconciler) recordIdentity(ctx context.Context, m *pxv1a1.ProxmoxMachine,
+func (r *Reconciler) recordIdentity(ctx context.Context, m *pxv1a1.ProxmoxVirtualMachine,
 	px proxmox.Client, vm *proxmox.VM) error {
 
 	cluster, err := px.ClusterName(ctx)
@@ -324,7 +324,7 @@ func (r *Reconciler) recordIdentity(ctx context.Context, m *pxv1a1.ProxmoxMachin
 
 // observe records power state, addresses and conditions for a VM with no
 // operation in flight.
-func (r *Reconciler) observe(ctx context.Context, m *pxv1a1.ProxmoxMachine,
+func (r *Reconciler) observe(ctx context.Context, m *pxv1a1.ProxmoxVirtualMachine,
 	px proxmox.Client, vm *proxmox.VM, notes []string) (ctrl.Result, error) {
 
 	res := ctrl.Result{RequeueAfter: resyncPeriod}

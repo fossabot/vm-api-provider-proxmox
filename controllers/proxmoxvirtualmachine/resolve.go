@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 
-package proxmoxmachine
+package proxmoxvirtualmachine
 
 import (
 	"context"
 	"fmt"
 	"strings"
 
-	kubevmv1a1 "github.com/vmware-tanzu/vm-operator/external/kubevm/api/v1alpha1"
+	vmv1a1 "github.com/vm-api/vm-api/api/v1alpha1"
 
 	pxv1a1 "github.com/klarsmith/kubevm-provider-proxmox/api/v1alpha1"
 )
@@ -17,8 +17,8 @@ const mib = 1024 * 1024
 // persistResolved copies what the parent asks for into this object's own
 // spec, so `kubectl get pxm -o yaml` shows what the controller is acting on.
 // Provider-only fields are never touched.
-func (r *Reconciler) persistResolved(ctx context.Context, m *pxv1a1.ProxmoxMachine,
-	parent *kubevmv1a1.VirtualMachine) error {
+func (r *Reconciler) persistResolved(ctx context.Context, m *pxv1a1.ProxmoxVirtualMachine,
+	parent *vmv1a1.VirtualMachine) error {
 
 	base := m.DeepCopy()
 	ps := parent.Spec
@@ -75,10 +75,10 @@ func (r *Reconciler) persistResolved(ctx context.Context, m *pxv1a1.ProxmoxMachi
 // unsupported lists what the parent asks for that this provider does not
 // implement yet. Reported on UpToDate=False/UnsupportedByProvider rather
 // than silently ignored.
-func unsupported(parent *kubevmv1a1.VirtualMachine) []string {
+func unsupported(parent *vmv1a1.VirtualMachine) []string {
 	ps := parent.Spec
 	var out []string
-	if ps.PowerState == kubevmv1a1.PowerStateSuspended {
+	if ps.PowerState == vmv1a1.PowerStateSuspended {
 		out = append(out, "powerState Suspended")
 	}
 	if ps.InstanceType != nil && ps.InstanceType.Name != "" {
@@ -89,7 +89,7 @@ func unsupported(parent *kubevmv1a1.VirtualMachine) []string {
 			out = append(out, "bootDisk sources other than image")
 		}
 		if b.StorageClassName != "" {
-			out = append(out, "bootDisk.storageClassName (set spec.storage on the ProxmoxMachine)")
+			out = append(out, "bootDisk.storageClassName (set spec.storage on the ProxmoxVirtualMachine)")
 		}
 		if b.VolumeAttributesClassName != "" {
 			out = append(out, "bootDisk.volumeAttributesClassName")

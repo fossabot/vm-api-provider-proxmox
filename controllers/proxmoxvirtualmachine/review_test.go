@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-package proxmoxmachine
+package proxmoxvirtualmachine
 
 // Regression tests for failure modes found in review before the first
 // commit. Each describes the scenario it guards against.
@@ -17,7 +17,7 @@ import (
 	"k8s.io/utils/ptr"
 	ctrl "sigs.k8s.io/controller-runtime"
 
-	kubevmv1a1 "github.com/vmware-tanzu/vm-operator/external/kubevm/api/v1alpha1"
+	vmv1a1 "github.com/vm-api/vm-api/api/v1alpha1"
 
 	pxv1a1 "github.com/klarsmith/kubevm-provider-proxmox/api/v1alpha1"
 )
@@ -62,7 +62,7 @@ func TestCloneWithLateMarkerIsNotMistakenForAnotherVM(t *testing.T) {
 	e.px.CloneMarkerLate = true
 	e.px.TaskPolls = 3
 	lost := false
-	e.failStatusPatch = func(m *pxv1a1.ProxmoxMachine) error {
+	e.failStatusPatch = func(m *pxv1a1.ProxmoxVirtualMachine) error {
 		if !lost && m.Status.PendingOp == pxv1a1.OpClone && m.Status.PendingTask != "" {
 			lost = true
 			return apierrors.NewServiceUnavailable("etcdserver: request timed out")
@@ -93,7 +93,7 @@ func TestDeleteNeverClonesAndReleasesDeadReservation(t *testing.T) {
 	e.px.Remove(9000) // the template is gone too
 
 	e.deleteMachine()
-	e.until("deleted", 10, func(m *pxv1a1.ProxmoxMachine) bool { return m == nil })
+	e.until("deleted", 10, func(m *pxv1a1.ProxmoxVirtualMachine) bool { return m == nil })
 	if got := e.px.CallsWithPrefix("clone"); got != nil {
 		t.Errorf("delete sent a clone: %v", got)
 	}
@@ -132,7 +132,7 @@ func TestForeignTasksDoNotBlock(t *testing.T) {
 	if c := cond(e.get(), pxv1a1.ConditionInfrastructureReady); c.Status != metav1.ConditionTrue {
 		t.Fatalf("console made the machine NotReady: %s %s", c.Reason, c.Message)
 	}
-	e.setParent(func(vm *kubevmv1a1.VirtualMachine) { vm.Spec.PowerState = kubevmv1a1.PowerStateOff })
+	e.setParent(func(vm *vmv1a1.VirtualMachine) { vm.Spec.PowerState = vmv1a1.PowerStateOff })
 	e.until("stopped", 10, hasReason(pxv1a1.ConditionInfrastructureReady, pxv1a1.ReasonStopped))
 }
 
@@ -147,7 +147,7 @@ func TestVanishedTaskIsForgotten(t *testing.T) {
 	if err := e.c.Status().Update(context.Background(), pm); err != nil {
 		t.Fatal(err)
 	}
-	e.until("running again", 5, func(m *pxv1a1.ProxmoxMachine) bool {
+	e.until("running again", 5, func(m *pxv1a1.ProxmoxVirtualMachine) bool {
 		return m.Status.PendingTask == "" && isRunningWithAddress(m)
 	})
 }
@@ -199,13 +199,13 @@ func TestNewPowerRequestIgnoresOldBackoff(t *testing.T) {
 	e := newEnv(t)
 	e.until("running", 20, isRunningWithAddress)
 	e.px.GuestRefusesShutdown = true
-	e.setParent(func(vm *kubevmv1a1.VirtualMachine) {
-		vm.Spec.PowerState = kubevmv1a1.PowerStateOff
-		vm.Spec.PowerOffMode = kubevmv1a1.PowerOpModeSoft
+	e.setParent(func(vm *vmv1a1.VirtualMachine) {
+		vm.Spec.PowerState = vmv1a1.PowerStateOff
+		vm.Spec.PowerOffMode = vmv1a1.PowerOpModeSoft
 	})
 	e.until("Soft refused", 10, hasReason(pxv1a1.ConditionUpToDate, pxv1a1.ReasonTaskFailed))
 
-	e.setParent(func(vm *kubevmv1a1.VirtualMachine) { vm.Spec.PowerOffMode = kubevmv1a1.PowerOpModeHard })
+	e.setParent(func(vm *vmv1a1.VirtualMachine) { vm.Spec.PowerOffMode = vmv1a1.PowerOpModeHard })
 	e.until("stopped without waiting out the backoff", 10,
 		hasReason(pxv1a1.ConditionInfrastructureReady, pxv1a1.ReasonStopped))
 }
@@ -215,9 +215,9 @@ func TestDeleteIgnoresStartBackoff(t *testing.T) {
 	e := newEnv(t)
 	e.until("running", 20, isRunningWithAddress)
 	e.crashLoop()
-	e.until("start backoff", 10, func(m *pxv1a1.ProxmoxMachine) bool { return m.Status.NextAttempt != nil })
+	e.until("start backoff", 10, func(m *pxv1a1.ProxmoxVirtualMachine) bool { return m.Status.NextAttempt != nil })
 	e.deleteMachine()
-	e.until("deleted without waiting out the backoff", 10, func(m *pxv1a1.ProxmoxMachine) bool { return m == nil })
+	e.until("deleted without waiting out the backoff", 10, func(m *pxv1a1.ProxmoxVirtualMachine) bool { return m == nil })
 	if strings.Join(e.px.CallsWithPrefix("delete"), "") != "delete 100" {
 		t.Errorf("delete calls = %v", e.px.CallsWithPrefix("delete"))
 	}
@@ -234,7 +234,7 @@ func TestDeleteStopsAPausedVM(t *testing.T) {
 	e.until("running", 20, isRunningWithAddress)
 	e.px.SetStatus(firstID, "paused")
 	e.deleteMachine()
-	e.until("deleted", 20, func(m *pxv1a1.ProxmoxMachine) bool { return m == nil })
+	e.until("deleted", 20, func(m *pxv1a1.ProxmoxVirtualMachine) bool { return m == nil })
 	if got := e.px.CallsWithPrefix("stop"); len(got) != 1 {
 		t.Errorf("stop calls = %v, want exactly one before destroy", got)
 	}
@@ -264,7 +264,7 @@ func TestSlowCloneIsNotGivenUp(t *testing.T) {
 	e := newEnv(t)
 	e.px.TaskPolls = 8 // longer than cloneRefusalLimit polls
 	lost := false
-	e.failStatusPatch = func(m *pxv1a1.ProxmoxMachine) error {
+	e.failStatusPatch = func(m *pxv1a1.ProxmoxVirtualMachine) error {
 		if !lost && m.Status.PendingOp == pxv1a1.OpClone && m.Status.PendingTask != "" {
 			lost = true
 			return apierrors.NewServiceUnavailable("etcdserver: request timed out")
@@ -285,11 +285,11 @@ func TestSlowCloneIsNotGivenUp(t *testing.T) {
 func TestCloudInitDriftIsApplied(t *testing.T) {
 	e := newEnv(t)
 	e.until("running", 20, isRunningWithAddress)
-	e.setParent(func(vm *kubevmv1a1.VirtualMachine) {
+	e.setParent(func(vm *vmv1a1.VirtualMachine) {
 		vm.Spec.SSHPublicKeys = []string{"ssh-ed25519 NEWKEY user@example"}
-		vm.Spec.Network = &kubevmv1a1.NetworkSpec{HostName: ptr.To("renamed-01")}
+		vm.Spec.Network = &vmv1a1.NetworkSpec{HostName: ptr.To("renamed-01")}
 	})
-	m := e.until("drift applied", 10, func(m *pxv1a1.ProxmoxMachine) bool {
+	m := e.until("drift applied", 10, func(m *pxv1a1.ProxmoxVirtualMachine) bool {
 		vm, _ := e.px.Get(firstID)
 		return strings.Contains(vm.Config["sshkeys"], "NEWKEY") && vm.Config["name"] == "renamed-01"
 	})
@@ -348,7 +348,7 @@ func TestMigratedVMIsNotReportedGone(t *testing.T) {
 func TestRejectedSSHKeyIsInvalidConfiguration(t *testing.T) {
 	e := newEnv(t)
 	e.until("running", 20, isRunningWithAddress)
-	e.setParent(func(vm *kubevmv1a1.VirtualMachine) {
+	e.setParent(func(vm *vmv1a1.VirtualMachine) {
 		vm.Spec.SSHPublicKeys = []string{"ssh-ed25519 not-base64!! user@example"}
 	})
 	var errs int
@@ -372,7 +372,7 @@ func TestRejectedSSHKeyIsInvalidConfiguration(t *testing.T) {
 
 	// A key the template cannot even be provisioned with blocks readiness.
 	e2 := newEnv(t)
-	e2.setParent(func(vm *kubevmv1a1.VirtualMachine) {
+	e2.setParent(func(vm *vmv1a1.VirtualMachine) {
 		vm.Spec.SSHPublicKeys = []string{"garbage"}
 	})
 	e2.until("InvalidConfiguration", 10,

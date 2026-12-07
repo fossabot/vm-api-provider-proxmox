@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-package proxmoxmachine
+package proxmoxvirtualmachine
 
 import (
 	"context"
@@ -20,7 +20,7 @@ import (
 // reconcileDelete hard-stops and destroys the VM, then releases the
 // finalizer. A VM that is gone, or no longer in the allowed pool, is left
 // alone and the finalizer released.
-func (r *Reconciler) reconcileDelete(ctx context.Context, m *pxv1a1.ProxmoxMachine) (ctrl.Result, error) {
+func (r *Reconciler) reconcileDelete(ctx context.Context, m *pxv1a1.ProxmoxVirtualMachine) (ctrl.Result, error) {
 	if !controllerutil.ContainsFinalizer(m, pxv1a1.Finalizer) {
 		return ctrl.Result{}, nil
 	}
@@ -58,7 +58,7 @@ func (r *Reconciler) reconcileDelete(ctx context.Context, m *pxv1a1.ProxmoxMachi
 
 // destroy moves the VM one step towards gone. gone is true once there is
 // nothing left this controller is allowed to delete.
-func (r *Reconciler) destroy(ctx context.Context, m *pxv1a1.ProxmoxMachine,
+func (r *Reconciler) destroy(ctx context.Context, m *pxv1a1.ProxmoxVirtualMachine,
 	px proxmox.Client, sw *statusWriter) (ctrl.Result, bool, error) {
 
 	logger := log.FromContext(ctx)
@@ -145,7 +145,7 @@ func (r *Reconciler) destroy(ctx context.Context, m *pxv1a1.ProxmoxMachine,
 	return ctrl.Result{RequeueAfter: r.pollDelay()}, false, nil
 }
 
-func deletePathFailure(m *pxv1a1.ProxmoxMachine) bool {
+func deletePathFailure(m *pxv1a1.ProxmoxVirtualMachine) bool {
 	return strings.HasPrefix(m.Status.LastFailure, pxv1a1.OpStop+" ") ||
 		strings.HasPrefix(m.Status.LastFailure, pxv1a1.OpDelete+" ")
 }
@@ -153,7 +153,7 @@ func deletePathFailure(m *pxv1a1.ProxmoxMachine) bool {
 // settleReservationForDelete resolves a reserved VMID whose clone task was
 // never recorded, without ever sending a clone. wait is true while a clone
 // may still land.
-func (r *Reconciler) settleReservationForDelete(ctx context.Context, m *pxv1a1.ProxmoxMachine,
+func (r *Reconciler) settleReservationForDelete(ctx context.Context, m *pxv1a1.ProxmoxVirtualMachine,
 	px proxmox.Client, vms []proxmox.VM) (ctrl.Result, bool, error) {
 
 	if vm := byID(vms, m.Status.VMID); vm != nil {
@@ -194,7 +194,7 @@ func (r *Reconciler) settleReservationForDelete(ctx context.Context, m *pxv1a1.P
 
 // cloneInFlight reports a running qmclone task on this machine's template.
 // It cannot tell whose clone it is, so it errs on the side of waiting.
-func (r *Reconciler) cloneInFlight(ctx context.Context, m *pxv1a1.ProxmoxMachine,
+func (r *Reconciler) cloneInFlight(ctx context.Context, m *pxv1a1.ProxmoxVirtualMachine,
 	px proxmox.Client, vms []proxmox.VM) (bool, error) {
 
 	for _, t := range vms {

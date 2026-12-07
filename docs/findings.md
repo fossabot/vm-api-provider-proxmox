@@ -1,14 +1,49 @@
 # Findings
 
-Where satisfying the KubeVM contract on Proxmox VE took a real design
+Where satisfying the VM API (formerly KubeVM) contract on Proxmox VE took a real design
 decision, what was verified (and against what), and where this provider
 differs from `kubevm-provider-container`. Same purpose as that provider's
 `docs/findings.md`: the next person to touch this reads it first.
 
-Verified against `vmware-tanzu/vm-operator@feature/kube-vm`, commit
-`c2daa3ae` (2026-09-22), unless stated otherwise.
+First verified against `vmware-tanzu/vm-operator@feature/kube-vm`, commit
+`c2daa3ae` (2026-09-22). Re-verified against `vm-api/vm-api@4d17e64`
+(2026-11-15) after the project moved; see "Move to vm-api/vm-api" below.
 
-## Upstream state (checked 2026-10-04)
+## Move to vm-api/vm-api (checked 2026-12-06)
+
+VM API was split out of `vm-operator` into
+[vm-api/vm-api](https://github.com/vm-api/vm-api). Between `c2daa3ae` and
+`4d17e64` the API types and the core controller logic are unchanged. What
+changed is naming:
+
+| | before | now |
+|---|---|---|
+| Go modules | `github.com/vmware-tanzu/vm-operator/external/kubevm[/controller]` | `github.com/vm-api/vm-api[/controller]` |
+| API group | `kube-vm.io` | `vm-api.io` |
+| backlink annotation | `kube-vm.io/virtual-machine` | `vm-api.io/virtual-machine` |
+| core finalizer | `kube-vm.io/virtualmachine` | `vm-api.io/virtualmachine` |
+| CRD category | `kubevm` | `vm-api` |
+
+This provider followed: `ProxmoxVirtualMachine` is now in
+`infrastructure.proxmox.vm-api.io` (the upstream convention is
+`infrastructure.<provider>.vm-api.io`; it used to share
+`infrastructure.kube-vm.io` with the container provider). Names that live on
+the Proxmox side (the `kubevm` tag, the `kubevm-uid=` marker, the
+`kubevm-dev` pool default) are unchanged, so existing VMs are still
+recognised.
+
+Still true at `4d17e64`:
+
+- The core watches only `VirtualMachine`, so the status-hash nudge below is
+  still needed.
+- The controller module requires `github.com/vm-api/vm-api` at the zero
+  pseudo-version behind a local `replace`. `go mod tidy` resolves it here,
+  where this module requires a real version of the API module itself.
+
+The sections below were written against the old location and keep its
+names where they describe history.
+
+## Upstream state before the move (checked 2026-10-04)
 
 - KubeVM has **not** been split out yet. It still lives in
   `vm-operator/external/kubevm` on `feature/kube-vm`. This provider is a
@@ -55,10 +90,10 @@ after a power change. The envtest here caught it by asserting on the
 VirtualMachine.
 
 **Workaround in this provider:** after writing status, the controller stamps
-`infrastructure.kube-vm.io/provider-status-hash` on the parent
+`infrastructure.proxmox.vm-api.io/provider-status-hash` on the parent
 VirtualMachine. The value is a hash of exactly the contract paths. The core's
 watch has no predicates, so the annotation change makes it re-read
-(`controllers/proxmoxmachine/nudge.go`). This needs `patch` on
+(`controllers/proxmoxvirtualmachine/nudge.go`). This needs `patch` on
 `virtualmachines`, which the manager already has because it hosts the core.
 
 **Proper fix (upstream, proposed as
@@ -146,7 +181,7 @@ on recovery.
 
 An independent review of the controller before the first commit found
 nine ways it could misbehave against a real Proxmox. All are fixed, each
-with a regression test in `controllers/proxmoxmachine/review_test.go`. For
+with a regression test in `controllers/proxmoxvirtualmachine/review_test.go`. For
 the two that could clone a second VM (1 and 2 below), the test was shown
 to fail with the fix disabled.
 
@@ -289,7 +324,7 @@ AWS (eventual consistency) and the container provider (synchronous CLI):
 
 ## Idempotency: VM names are not unique, nextid races
 
-- **Identity marker.** At clone time, `kubevm-uid=<ProxmoxMachine UID>` goes
+- **Identity marker.** At clone time, `kubevm-uid=<ProxmoxVirtualMachine UID>` goes
   on the first line of the VM `description`. The clone call writes it
   atomically with the new VM's config. Tags would be nicer, but the clone API
   does not take tags (they need a second call, which leaves a crash window),

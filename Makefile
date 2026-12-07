@@ -13,9 +13,9 @@ CONTROLLER_GEN := go run sigs.k8s.io/controller-tools/cmd/controller-gen@$(CONTR
 GOLANGCI_LINT  := go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)
 SETUP_ENVTEST  := go run sigs.k8s.io/controller-runtime/tools/setup-envtest@release-0.25
 
-# The KubeVM commit the vendored VirtualMachine CRD comes from. Keep in step
+# The VM API commit the vendored VirtualMachine CRD comes from. Keep in step
 # with the pseudo-version in go.mod.
-KUBEVM_COMMIT := c2daa3ae87c10f2da2e6e58c0d182dab40c66f7d
+VM_API_COMMIT := 4d17e64bf81d6b566c12e88ead6273e9357675af
 
 IMG ?= ghcr.io/klarsmith/kubevm-provider-proxmox:dev
 KUBECTL ?= kubectl
@@ -39,10 +39,10 @@ generate-manifests: ## Generate the CRD and RBAC
 	$(CONTROLLER_GEN) paths=./... crd:crdVersions=v1 rbac:roleName=manager-role \
 		output:crd:dir=config/crd/bases output:rbac:dir=config/rbac
 
-.PHONY: kubevm-crd
-kubevm-crd: ## Refresh the vendored KubeVM VirtualMachine CRD from KUBEVM_COMMIT
-	curl -fsSL -o config/crd/kubevm/kube-vm.io_virtualmachines.yaml \
-		https://raw.githubusercontent.com/vmware-tanzu/vm-operator/$(KUBEVM_COMMIT)/external/kubevm/config/crd/bases/kube-vm.io_virtualmachines.yaml
+.PHONY: vm-api-crd
+vm-api-crd: ## Refresh the vendored VM API VirtualMachine CRD from VM_API_COMMIT
+	curl -fsSL -o config/crd/vm-api/vm-api.io_virtualmachines.yaml \
+		https://raw.githubusercontent.com/vm-api/vm-api/$(VM_API_COMMIT)/config/crd/bases/vm-api.io_virtualmachines.yaml
 
 ##@ Build and test
 
@@ -74,7 +74,7 @@ verify: ## Fail if generated code is stale
 
 .PHONY: install
 install: ## Install both CRDs into the current kubectl context
-	$(KUBECTL) apply -f config/crd/kubevm/ -f config/crd/bases/
+	$(KUBECTL) apply -f config/crd/vm-api/ -f config/crd/bases/
 
 .PHONY: run
 run: ## Run the manager locally against the current kubectl context

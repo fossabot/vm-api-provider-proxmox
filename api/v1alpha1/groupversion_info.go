@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
-// Package v1alpha1 contains the ProxmoxMachine API, the Proxmox VE half of a
-// KubeVM VirtualMachine.
+// Package v1alpha1 contains the ProxmoxVirtualMachine API, the Proxmox VE half of a
+// VM API VirtualMachine.
 //
 // +kubebuilder:object:generate=true
-// +groupName=infrastructure.kube-vm.io
+// +groupName=infrastructure.proxmox.vm-api.io
 package v1alpha1
 
 import (
@@ -13,9 +13,9 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 )
 
-// GroupName is shared with the other KubeVM reference providers
-// (kubevm-provider-container uses the same group for ContainerMachine).
-const GroupName = "infrastructure.kube-vm.io"
+// GroupName follows the VM API convention for provider groups:
+// infrastructure.<provider>.vm-api.io.
+const GroupName = "infrastructure.proxmox.vm-api.io"
 
 var (
 	// GroupVersion is the group version used to register these objects.
@@ -31,7 +31,7 @@ var (
 )
 
 func addKnownTypes(s *runtime.Scheme) error {
-	s.AddKnownTypes(GroupVersion, &ProxmoxMachine{}, &ProxmoxMachineList{})
+	s.AddKnownTypes(GroupVersion, &ProxmoxVirtualMachine{}, &ProxmoxVirtualMachineList{})
 	metav1.AddToGroupVersion(s, GroupVersion)
 	return nil
 }

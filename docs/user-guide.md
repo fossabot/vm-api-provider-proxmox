@@ -1,20 +1,20 @@
 # User guide
 
-How to run virtual machines on Proxmox VE through KubeVM with this provider.
+How to run virtual machines on Proxmox VE through VM API with this provider.
 Proxmox-side preparation is in [proxmox-setup.md](proxmox-setup.md).
 
 ## The two objects
 
 A machine is two objects in the same namespace:
 
-- a **`VirtualMachine`** (`kube-vm.io/v1alpha1`), the portable description:
+- a **`VirtualMachine`** (`vm-api.io/v1alpha1`), the portable description:
   image, size, power state, network, SSH keys. This is what you edit.
-- a **`ProxmoxMachine`** (`infrastructure.kube-vm.io/v1alpha1`), the
+- a **`ProxmoxVirtualMachine`** (`infrastructure.proxmox.vm-api.io/v1alpha1`), the
   Proxmox half: which Proxmox, which pool, which bridge.
 
 They must name each other. The `VirtualMachine`'s `spec.infrastructureRef`
-names the `ProxmoxMachine`, and the `ProxmoxMachine` carries the annotation
-`kube-vm.io/virtual-machine: <VirtualMachine name>`. One-sided references
+names the `ProxmoxVirtualMachine`, and the `ProxmoxVirtualMachine` carries the annotation
+`vm-api.io/virtual-machine: <VirtualMachine name>`. One-sided references
 are ignored, so nobody can claim a machine they did not create. A machine
 stuck in `NotAdopted` almost always has a missing or misspelled annotation.
 
@@ -34,7 +34,7 @@ for a complete pair.
 | `powerOffMode` | `Hard` → stop, `Soft` → shutdown that fails if the guest refuses, `TrySoft` (default) → shutdown, then stop after 180 s |
 | `network.hostName` | VM name, which Proxmox cloud-init uses as the hostname |
 | `network.nameservers` / `searchDomains` | `nameserver` / `searchdomain` |
-| `network.interfaces[N]` | `netN` on `ProxmoxMachine.spec.bridge`, `ipconfigN` (DHCP or static IPv4) |
+| `network.interfaces[N]` | `netN` on `ProxmoxVirtualMachine.spec.bridge`, `ipconfigN` (DHCP or static IPv4) |
 | `sshPublicKeys` | `sshkeys` for the cloud-init user |
 
 Fields the provider does not implement are reported on
@@ -45,7 +45,7 @@ references, `publicIP`, `dhcp6`, static IPv6, `bootstrap.cloudInit`
 user/network data, `failureDomain`, `scheduling.spot`, `tags`, and the
 `Suspended` power state.
 
-## `ProxmoxMachine` spec
+## `ProxmoxVirtualMachine` spec
 
 Two kinds of field. **Resolved** fields are copied from the
 `VirtualMachine` on every reconcile, so `kubectl get pxm -o yaml` shows what
@@ -65,7 +65,7 @@ and the controller never writes them:
 | `storage` | template's storage | target storage for a full clone |
 | `fullClone` | `true` | full or linked clone |
 | `bridge` | `vmbr0` | bridge for every interface in `network.interfaces` |
-| `staticIPPrefixLength` | none | prefix length for static addresses (KubeVM addresses are bare IPs) |
+| `staticIPPrefixLength` | none | prefix length for static addresses (VM API addresses are bare IPs) |
 | `gateway` | none | IPv4 gateway for static addresses |
 | `ciUser` | template's | cloud-init user |
 
@@ -115,15 +115,15 @@ matches, else the guest's NIC name), `type` (always `InternalIP`) and
 `address`.
 
 Every VM the provider creates carries the tag `kubevm` and a first
-description line `kubevm-uid=<ProxmoxMachine UID>`. The description line
+description line `kubevm-uid=<ProxmoxVirtualMachine UID>`. The description line
 is how the controller recognises its own VMs after a crash; do not edit it.
 
-`kubectl get pxm` (short name for `proxmoxmachines`) shows VMID, power
+`kubectl get pxm` (short name for `proxmoxvirtualmachines`) shows VMID, power
 state, template and the `InfrastructureReady` status as columns.
 
 ### Conditions
 
-`InfrastructureReady` and `UpToDate` are what KubeVM mirrors onto the
+`InfrastructureReady` and `UpToDate` are what VM API mirrors onto the
 `VirtualMachine`.
 
 | Reason | Condition | Means |
@@ -177,7 +177,7 @@ Resolved fields are re-applied on every reconcile:
 - cloud-init fields (`sshPublicKeys`, `nameservers`, `searchDomains`,
   `interfaces`): written to the VM at once; the guest picks them up at its
   next boot, and `UpToDate` says so while it runs. `network.hostName` is
-  immutable on the `VirtualMachine` (KubeVM's own validation), so it never
+  immutable on the `VirtualMachine` (VM API's own validation), so it never
   drifts.
 - A value Proxmox refuses (an SSH key it cannot parse, say) is reported as
   `UpToDate=False/InvalidConfiguration` with Proxmox's message, and not
@@ -191,7 +191,7 @@ Resolved fields are re-applied on every reconcile:
   its model and MAC; only the bridge changes.
 - DHCP: `dhcp4: true`, or no addresses.
 - Static IPv4: put a bare address in `addresses` and set
-  `staticIPPrefixLength` (and usually `gateway`) on the `ProxmoxMachine`.
+  `staticIPPrefixLength` (and usually `gateway`) on the `ProxmoxVirtualMachine`.
   A static address without a prefix length is rejected before anything is
   sent to Proxmox.
 
@@ -200,7 +200,7 @@ Addresses only appear when the QEMU guest agent runs in the guest and
 
 ## Delete
 
-Deleting the `VirtualMachine` deletes the `ProxmoxMachine`, which:
+Deleting the `VirtualMachine` deletes the `ProxmoxVirtualMachine`, which:
 
 1. waits for any running task, including an unfinished clone;
 2. hard-stops the VM unless it is already stopped (a paused VM counts as
@@ -226,7 +226,7 @@ deleting a whole namespace: delete the `VirtualMachine`s first.
 
 | Symptom | Look at |
 |---|---|
-| Stuck in `NotAdopted` | the `kube-vm.io/virtual-machine` annotation and `spec.infrastructureRef` |
+| Stuck in `NotAdopted` | the `vm-api.io/virtual-machine` annotation and `spec.infrastructureRef` |
 | `OutsidePool` | `spec.pool` vs the manager's `--allowed-pool`; whether someone moved the VM |
 | `InvalidConfiguration: no Proxmox template named ...` | the template's name, that it is a template, and that the token can see it (`VM.Audit` on `/vms/<id>`) |
 | Ready but no addresses | the guest agent in the guest and `agent: 1` on the template; on PVE 9 the token needs `VM.GuestAgent.Audit` |

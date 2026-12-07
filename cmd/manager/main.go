@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-// Command manager runs the Proxmox VE provider for KubeVM, with the KubeVM
+// Command manager runs the Proxmox VE provider for VM API, with the VM API
 // core controller hosted in the same process.
 package main
 
@@ -19,7 +19,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
-	kubevmv1a1 "github.com/vmware-tanzu/vm-operator/external/kubevm/api/v1alpha1"
+	vmv1a1 "github.com/vm-api/vm-api/api/v1alpha1"
 
 	pxv1a1 "github.com/klarsmith/kubevm-provider-proxmox/api/v1alpha1"
 	"github.com/klarsmith/kubevm-provider-proxmox/controllers"
@@ -27,12 +27,12 @@ import (
 
 var scheme = runtime.NewScheme()
 
-// Both API groups: this provider's and kube-vm.io's. Missing the second
+// Both API groups: this provider's and vm-api.io's. Missing the second
 // fails at runtime, on the first Get of a VirtualMachine.
 func init() {
 	utilruntime.Must(clientgoscheme.AddToScheme(scheme))
 	utilruntime.Must(pxv1a1.AddToScheme(scheme))
-	utilruntime.Must(kubevmv1a1.AddToScheme(scheme))
+	utilruntime.Must(vmv1a1.AddToScheme(scheme))
 }
 
 func main() {
@@ -75,7 +75,7 @@ func run() error {
 		Client:           client.Options{Cache: &client.CacheOptions{DisableFor: []client.Object{&corev1.Secret{}}}},
 		Metrics:          metricsserver.Options{BindAddress: metricsAddr},
 		LeaderElection:   leaderElect,
-		LeaderElectionID: "kubevm-provider-proxmox.infrastructure.kube-vm.io",
+		LeaderElectionID: "kubevm-provider-proxmox.infrastructure.proxmox.vm-api.io",
 	})
 	if err != nil {
 		return fmt.Errorf("building the manager: %w", err)

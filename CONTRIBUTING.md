@@ -10,7 +10,7 @@ Issues and pull requests are welcome.
   [docs/findings.md](docs/findings.md).
 - Add a line under `## [Unreleased]` in [CHANGELOG.md](CHANGELOG.md) for
   anything a user would notice.
-- New `ProxmoxMachine` fields: say in the field comment whether it is
+- New `ProxmoxVirtualMachine` fields: say in the field comment whether it is
   resolved from the `VirtualMachine` or provider-only, and run
   `make generate`.
 

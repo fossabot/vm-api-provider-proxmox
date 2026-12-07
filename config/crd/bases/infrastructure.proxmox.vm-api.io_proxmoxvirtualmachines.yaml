@@ -5,19 +5,19 @@ metadata:
   annotations:
     controller-gen.kubebuilder.io/version: v0.21.0
   labels:
-    kube-vm.io/v1alpha1: v1alpha1
-  name: proxmoxmachines.infrastructure.kube-vm.io
+    vm-api.io/v1alpha1: v1alpha1
+  name: proxmoxvirtualmachines.infrastructure.proxmox.vm-api.io
 spec:
-  group: infrastructure.kube-vm.io
+  group: infrastructure.proxmox.vm-api.io
   names:
     categories:
-    - kubevm
-    kind: ProxmoxMachine
-    listKind: ProxmoxMachineList
-    plural: proxmoxmachines
+    - vm-api
+    kind: ProxmoxVirtualMachine
+    listKind: ProxmoxVirtualMachineList
+    plural: proxmoxvirtualmachines
     shortNames:
     - pxm
-    singular: proxmoxmachine
+    singular: proxmoxvirtualmachine
   scope: Namespaced
   versions:
   - additionalPrinterColumns:
@@ -39,7 +39,8 @@ spec:
     name: v1alpha1
     schema:
       openAPIV3Schema:
-        description: ProxmoxMachine is one Proxmox VE QEMU VM backing one KubeVM VirtualMachine.
+        description: ProxmoxVirtualMachine is one Proxmox VE QEMU VM backing one VM
+          API VirtualMachine.
         properties:
           apiVersion:
             description: |-
@@ -60,7 +61,7 @@ spec:
             type: object
           spec:
             description: |-
-              ProxmoxMachineSpec is the Proxmox-specific half of a machine.
+              ProxmoxVirtualMachineSpec is the Proxmox-specific half of a machine.
 
               Two kinds of field live here. "Resolved" fields are copied from the parent
               VirtualMachine by the controller on every reconcile; edit the
@@ -197,7 +198,7 @@ spec:
                 type: array
               staticIPPrefixLength:
                 description: |-
-                  Provider-only. Prefix length for static addresses. KubeVM addresses
+                  Provider-only. Prefix length for static addresses. VM API addresses
                   are bare IPs and Proxmox's ipconfigN needs a CIDR.
                 format: int32
                 maximum: 32
@@ -218,13 +219,14 @@ spec:
             type: object
           status:
             description: |-
-              ProxmoxMachineStatus carries the KubeVM contract paths (addresses,
+              ProxmoxVirtualMachineStatus carries the VM API contract paths (addresses,
               powerState, providerID, providerMetadata, conditions) plus this
               provider's own bookkeeping.
             properties:
               addresses:
                 items:
-                  description: ProxmoxMachineAddress is one observed guest address.
+                  description: ProxmoxVirtualMachineAddress is one observed guest
+                    address.
                   properties:
                     address:
                       minLength: 1

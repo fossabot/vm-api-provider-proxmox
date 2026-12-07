@@ -11,7 +11,7 @@ Worth knowing when deploying:
   scoped to one pool, never `Administrator`.
 - `--allowed-pool` is the boundary the controller enforces. It never acts
   on a VM outside that pool.
-- A `ProxmoxMachine` is only acted on when its own annotation names the
+- A `ProxmoxVirtualMachine` is only acted on when its own annotation names the
   `VirtualMachine` that references it, so a `VirtualMachine` alone cannot
   claim someone else's machine.
 - `insecureSkipVerify: "true"` disables TLS verification. Use `caBundle`

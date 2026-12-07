@@ -11,9 +11,9 @@ rules:
   verbs:
   - get
 - apiGroups:
-  - infrastructure.kube-vm.io
+  - infrastructure.proxmox.vm-api.io
   resources:
-  - proxmoxmachines
+  - proxmoxvirtualmachines
   verbs:
   - delete
   - get
@@ -22,15 +22,15 @@ rules:
   - update
   - watch
 - apiGroups:
-  - infrastructure.kube-vm.io
+  - infrastructure.proxmox.vm-api.io
   resources:
-  - proxmoxmachines/status
+  - proxmoxvirtualmachines/status
   verbs:
   - get
   - patch
   - update
 - apiGroups:
-  - kube-vm.io
+  - vm-api.io
   resources:
   - virtualmachines
   verbs:
@@ -39,13 +39,13 @@ rules:
   - patch
   - watch
 - apiGroups:
-  - kube-vm.io
+  - vm-api.io
   resources:
   - virtualmachines/finalizers
   verbs:
   - update
 - apiGroups:
-  - kube-vm.io
+  - vm-api.io
   resources:
   - virtualmachines/status
   verbs:

@@ -1,10 +1,10 @@
 # kubevm-provider-proxmox
 
-A [KubeVM](https://github.com/vmware-tanzu/vm-operator/tree/feature/kube-vm/external/kubevm)
+A [VM API](https://github.com/vm-api/vm-api)
 infrastructure provider for Proxmox VE. It backs a portable
-`VirtualMachine` (`kube-vm.io/v1alpha1`) with a Proxmox QEMU VM: cloned from
+`VirtualMachine` (`vm-api.io/v1alpha1`) with a Proxmox QEMU VM: cloned from
 a template, sized, configured through cloud-init, powered on and off, and
-destroyed, all from the `VirtualMachine`. The KubeVM core controller runs in
+destroyed, all from the `VirtualMachine`. The VM API core controller runs in
 the same process.
 
 ```
@@ -17,8 +17,8 @@ That output is from a real run against Proxmox VE 9.2.9.
 
 ## Status
 
-`v1alpha1`, first release `v0.1.0`. KubeVM itself is pre-release and lives on the
-`feature/kube-vm` branch of `vmware-tanzu/vm-operator`.
+`v1alpha1`, first release `v0.1.0`. VM API itself is pre-release and lives at
+[vm-api/vm-api](https://github.com/vm-api/vm-api) (CNCF sandbox).
 
 Tested end to end against real Proxmox VE 9.2.9 (arm64):
 - create, with the IP from the guest agent
@@ -39,9 +39,9 @@ named instance types, network references, IPv6 static addresses,
 
 ## How it works, briefly
 
-- You write a `VirtualMachine` and a `ProxmoxMachine` that name each other
+- You write a `VirtualMachine` and a `ProxmoxVirtualMachine` that name each other
   (two-sided link; one-sided references are ignored).
-- The controller copies the portable fields into the `ProxmoxMachine`
+- The controller copies the portable fields into the `ProxmoxVirtualMachine`
   spec, reserves a VMID, clones the template into the allowed pool, applies
   sizing and cloud-init, grows the boot disk, and starts the VM.
 - Every Proxmox operation is a task. Its UPID is recorded in status and

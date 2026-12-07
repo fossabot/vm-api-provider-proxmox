@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-package proxmoxmachine
+package proxmoxvirtualmachine
 
 import (
 	"context"
@@ -22,7 +22,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
-	kubevmv1a1 "github.com/vmware-tanzu/vm-operator/external/kubevm/api/v1alpha1"
+	vmv1a1 "github.com/vm-api/vm-api/api/v1alpha1"
 
 	pxv1a1 "github.com/klarsmith/kubevm-provider-proxmox/api/v1alpha1"
 	"github.com/klarsmith/kubevm-provider-proxmox/internal/proxmox"
@@ -46,7 +46,7 @@ type env struct {
 
 	// failStatusPatch, if set, may fail a status patch before it reaches
 	// the API server (simulating a lost optimistic-lock race).
-	failStatusPatch func(m *pxv1a1.ProxmoxMachine) error
+	failStatusPatch func(m *pxv1a1.ProxmoxVirtualMachine) error
 
 	// clock is the reconciler's notion of now; tests advance it.
 	clock time.Time
@@ -56,7 +56,7 @@ func newScheme(t *testing.T) *runtime.Scheme {
 	t.Helper()
 	s := runtime.NewScheme()
 	for _, add := range []func(*runtime.Scheme) error{
-		clientgoscheme.AddToScheme, pxv1a1.AddToScheme, kubevmv1a1.AddToScheme,
+		clientgoscheme.AddToScheme, pxv1a1.AddToScheme, vmv1a1.AddToScheme,
 	} {
 		if err := add(s); err != nil {
 			t.Fatal(err)
@@ -65,21 +65,21 @@ func newScheme(t *testing.T) *runtime.Scheme {
 	return s
 }
 
-func parentVM() *kubevmv1a1.VirtualMachine {
+func parentVM() *vmv1a1.VirtualMachine {
 	mem := resource.MustParse("2Gi")
-	return &kubevmv1a1.VirtualMachine{
+	return &vmv1a1.VirtualMachine{
 		ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: name},
-		Spec: kubevmv1a1.VirtualMachineSpec{
-			InfrastructureRef: kubevmv1a1.ObjectReference{
-				APIGroup: pxv1a1.GroupName, Kind: "ProxmoxMachine", Name: name,
+		Spec: vmv1a1.VirtualMachineSpec{
+			InfrastructureRef: vmv1a1.ObjectReference{
+				APIGroup: pxv1a1.GroupName, Kind: "ProxmoxVirtualMachine", Name: name,
 			},
-			PowerState:   kubevmv1a1.PowerStateOn,
-			PowerOffMode: kubevmv1a1.PowerOpModeTrySoft,
-			InstanceType: &kubevmv1a1.InstanceTypeSpec{
-				Resources: &kubevmv1a1.ResourceSpec{CPUs: 2, Memory: &mem},
+			PowerState:   vmv1a1.PowerStateOn,
+			PowerOffMode: vmv1a1.PowerOpModeTrySoft,
+			InstanceType: &vmv1a1.InstanceTypeSpec{
+				Resources: &vmv1a1.ResourceSpec{CPUs: 2, Memory: &mem},
 			},
-			BootDisk: &kubevmv1a1.BootDiskSpec{
-				Source: kubevmv1a1.DiskSource{Image: &kubevmv1a1.ObjectReference{
+			BootDisk: &vmv1a1.BootDiskSpec{
+				Source: vmv1a1.DiskSource{Image: &vmv1a1.ObjectReference{
 					APIGroup: pxv1a1.GroupName, Kind: "ProxmoxTemplate", Name: "debian-12",
 				}},
 				SizeGiB: ptr.To[int64](10),
@@ -89,13 +89,13 @@ func parentVM() *kubevmv1a1.VirtualMachine {
 	}
 }
 
-func machine() *pxv1a1.ProxmoxMachine {
-	return &pxv1a1.ProxmoxMachine{
+func machine() *pxv1a1.ProxmoxVirtualMachine {
+	return &pxv1a1.ProxmoxVirtualMachine{
 		ObjectMeta: metav1.ObjectMeta{
 			Namespace: ns, Name: name, UID: types.UID(uid),
 			Annotations: map[string]string{pxv1a1.AnnotationKey: name},
 		},
-		Spec: pxv1a1.ProxmoxMachineSpec{
+		Spec: pxv1a1.ProxmoxVirtualMachineSpec{
 			CredentialsSecretRef: corev1.LocalObjectReference{Name: "pve"},
 			Pool:                 pool,
 			Bridge:               "vmbr0",
@@ -121,11 +121,11 @@ func newEnv(t *testing.T, objs ...client.Object) *env {
 	}
 	e := &env{t: t}
 	c := fake.NewClientBuilder().WithScheme(newScheme(t)).WithObjects(objs...).
-		WithStatusSubresource(&pxv1a1.ProxmoxMachine{}).
+		WithStatusSubresource(&pxv1a1.ProxmoxVirtualMachine{}).
 		WithInterceptorFuncs(interceptor.Funcs{
 			SubResourcePatch: func(ctx context.Context, c client.Client, sub string, obj client.Object,
 				patch client.Patch, opts ...client.SubResourcePatchOption) error {
-				if m, ok := obj.(*pxv1a1.ProxmoxMachine); ok && e.failStatusPatch != nil {
+				if m, ok := obj.(*pxv1a1.ProxmoxVirtualMachine); ok && e.failStatusPatch != nil {
 					if err := e.failStatusPatch(m); err != nil {
 						return err
 					}
@@ -155,10 +155,10 @@ func (e *env) reconcile() (ctrl.Result, error) {
 		ctrl.Request{NamespacedName: types.NamespacedName{Namespace: ns, Name: name}})
 }
 
-// get returns the current ProxmoxMachine, or nil once it is gone.
-func (e *env) get() *pxv1a1.ProxmoxMachine {
+// get returns the current ProxmoxVirtualMachine, or nil once it is gone.
+func (e *env) get() *pxv1a1.ProxmoxVirtualMachine {
 	e.t.Helper()
-	m := &pxv1a1.ProxmoxMachine{}
+	m := &pxv1a1.ProxmoxVirtualMachine{}
 	err := e.c.Get(context.Background(), client.ObjectKey{Namespace: ns, Name: name}, m)
 	if client.IgnoreNotFound(err) != nil {
 		e.t.Fatal(err)
@@ -171,7 +171,7 @@ func (e *env) get() *pxv1a1.ProxmoxMachine {
 
 // until reconciles until cond holds, failing after max passes. Reconcile
 // errors are tolerated: the real controller retries them too.
-func (e *env) until(what string, max int, cond func(*pxv1a1.ProxmoxMachine) bool) *pxv1a1.ProxmoxMachine {
+func (e *env) until(what string, max int, cond func(*pxv1a1.ProxmoxVirtualMachine) bool) *pxv1a1.ProxmoxVirtualMachine {
 	e.t.Helper()
 	var lastErr error
 	for i := 0; i < max; i++ {
@@ -185,36 +185,36 @@ func (e *env) until(what string, max int, cond func(*pxv1a1.ProxmoxMachine) bool
 	return nil
 }
 
-func statusOf(m *pxv1a1.ProxmoxMachine) any {
+func statusOf(m *pxv1a1.ProxmoxVirtualMachine) any {
 	if m == nil {
 		return "<deleted>"
 	}
 	return m.Status
 }
 
-func cond(m *pxv1a1.ProxmoxMachine, t string) *metav1.Condition {
+func cond(m *pxv1a1.ProxmoxVirtualMachine, t string) *metav1.Condition {
 	if m == nil {
 		return nil
 	}
 	return meta.FindStatusCondition(m.Status.Conditions, t)
 }
 
-func hasReason(t, reason string) func(*pxv1a1.ProxmoxMachine) bool {
-	return func(m *pxv1a1.ProxmoxMachine) bool {
+func hasReason(t, reason string) func(*pxv1a1.ProxmoxVirtualMachine) bool {
+	return func(m *pxv1a1.ProxmoxVirtualMachine) bool {
 		c := cond(m, t)
 		return c != nil && c.Reason == reason
 	}
 }
 
-func isRunningWithAddress(m *pxv1a1.ProxmoxMachine) bool {
+func isRunningWithAddress(m *pxv1a1.ProxmoxVirtualMachine) bool {
 	c := cond(m, pxv1a1.ConditionInfrastructureReady)
 	return c != nil && c.Status == metav1.ConditionTrue && c.Reason == pxv1a1.ReasonRunning &&
 		len(m.Status.Addresses) > 0
 }
 
-func (e *env) setParent(mut func(*kubevmv1a1.VirtualMachine)) {
+func (e *env) setParent(mut func(*vmv1a1.VirtualMachine)) {
 	e.t.Helper()
-	vm := &kubevmv1a1.VirtualMachine{}
+	vm := &vmv1a1.VirtualMachine{}
 	if err := e.c.Get(context.Background(), client.ObjectKey{Namespace: ns, Name: name}, vm); err != nil {
 		e.t.Fatal(err)
 	}
@@ -293,7 +293,7 @@ func TestCreateProvisionsAndStarts(t *testing.T) {
 
 func (e *env) parentAnnotation() string {
 	e.t.Helper()
-	vm := &kubevmv1a1.VirtualMachine{}
+	vm := &vmv1a1.VirtualMachine{}
 	if err := e.c.Get(context.Background(), client.ObjectKey{Namespace: ns, Name: name}, vm); err != nil {
 		e.t.Fatal(err)
 	}
@@ -307,7 +307,7 @@ func TestAdoptsVMWhoseIDWasNeverRecorded(t *testing.T) {
 		VM:     proxmox.VM{VMID: 150, Node: "pve", Name: name, Pool: pool, Status: "stopped"},
 		Config: map[string]string{"description": "kubevm-uid=" + uid + "\nManaged by ...", "scsi0": "local-lvm:vm-150-disk-0,size=4G", "boot": "order=scsi0"},
 	})
-	m := e.until("running", 20, func(m *pxv1a1.ProxmoxMachine) bool {
+	m := e.until("running", 20, func(m *pxv1a1.ProxmoxVirtualMachine) bool {
 		return m.Status.PowerState == "PoweredOn"
 	})
 	if m.Status.VMID != 150 {
@@ -362,18 +362,18 @@ func TestCloneTaskFailureIsReported(t *testing.T) {
 
 func TestPowerOff(t *testing.T) {
 	for _, tc := range []struct {
-		mode     kubevmv1a1.PowerOpMode
+		mode     vmv1a1.PowerOpMode
 		wantCall string
 	}{
-		{kubevmv1a1.PowerOpModeHard, "stop 100"},
-		{kubevmv1a1.PowerOpModeSoft, "shutdown 100"},
-		{kubevmv1a1.PowerOpModeTrySoft, "shutdown 100"},
+		{vmv1a1.PowerOpModeHard, "stop 100"},
+		{vmv1a1.PowerOpModeSoft, "shutdown 100"},
+		{vmv1a1.PowerOpModeTrySoft, "shutdown 100"},
 	} {
 		t.Run(string(tc.mode), func(t *testing.T) {
 			e := newEnv(t)
 			e.until("running", 20, isRunningWithAddress)
-			e.setParent(func(vm *kubevmv1a1.VirtualMachine) {
-				vm.Spec.PowerState = kubevmv1a1.PowerStateOff
+			e.setParent(func(vm *vmv1a1.VirtualMachine) {
+				vm.Spec.PowerState = vmv1a1.PowerStateOff
 				vm.Spec.PowerOffMode = tc.mode
 			})
 			m := e.until("stopped", 10, hasReason(pxv1a1.ConditionInfrastructureReady, pxv1a1.ReasonStopped))
@@ -384,7 +384,7 @@ func TestPowerOff(t *testing.T) {
 				t.Errorf("calls = %v, want [%s]", calls, tc.wantCall)
 			}
 
-			e.setParent(func(vm *kubevmv1a1.VirtualMachine) { vm.Spec.PowerState = kubevmv1a1.PowerStateOn })
+			e.setParent(func(vm *vmv1a1.VirtualMachine) { vm.Spec.PowerState = vmv1a1.PowerStateOn })
 			e.until("running again", 10, isRunningWithAddress)
 		})
 	}
@@ -394,9 +394,9 @@ func TestSoftPowerOffFailsWhenGuestRefuses(t *testing.T) {
 	e := newEnv(t)
 	e.until("running", 20, isRunningWithAddress)
 	e.px.GuestRefusesShutdown = true
-	e.setParent(func(vm *kubevmv1a1.VirtualMachine) {
-		vm.Spec.PowerState = kubevmv1a1.PowerStateOff
-		vm.Spec.PowerOffMode = kubevmv1a1.PowerOpModeSoft
+	e.setParent(func(vm *vmv1a1.VirtualMachine) {
+		vm.Spec.PowerState = vmv1a1.PowerStateOff
+		vm.Spec.PowerOffMode = vmv1a1.PowerOpModeSoft
 	})
 	m := e.until("UpToDate=TaskFailed", 10, hasReason(pxv1a1.ConditionUpToDate, pxv1a1.ReasonTaskFailed))
 	if e.px.CallsWithPrefix("stop") != nil {
@@ -428,7 +428,7 @@ func TestDeleteStopsThenDestroys(t *testing.T) {
 	e := newEnv(t)
 	e.until("running", 20, isRunningWithAddress)
 	e.deleteMachine()
-	e.until("deleted", 10, func(m *pxv1a1.ProxmoxMachine) bool { return m == nil })
+	e.until("deleted", 10, func(m *pxv1a1.ProxmoxVirtualMachine) bool { return m == nil })
 	if _, ok := e.px.Get(firstID); ok {
 		t.Error("VM still exists")
 	}
@@ -445,7 +445,7 @@ func TestDeleteWithVMAlreadyGone(t *testing.T) {
 	e.until("running", 20, isRunningWithAddress)
 	e.px.Remove(firstID)
 	e.deleteMachine()
-	e.until("deleted", 5, func(m *pxv1a1.ProxmoxMachine) bool { return m == nil })
+	e.until("deleted", 5, func(m *pxv1a1.ProxmoxVirtualMachine) bool { return m == nil })
 	if got := e.px.CallsWithPrefix("delete"); got != nil {
 		t.Errorf("delete issued for a missing VM: %v", got)
 	}
@@ -454,9 +454,9 @@ func TestDeleteWithVMAlreadyGone(t *testing.T) {
 func TestDeleteMidClone(t *testing.T) {
 	e := newEnv(t)
 	e.px.TaskPolls = 3
-	e.until("cloning", 5, func(m *pxv1a1.ProxmoxMachine) bool { return m.Status.PendingOp == pxv1a1.OpClone })
+	e.until("cloning", 5, func(m *pxv1a1.ProxmoxVirtualMachine) bool { return m.Status.PendingOp == pxv1a1.OpClone })
 	e.deleteMachine()
-	e.until("deleted", 20, func(m *pxv1a1.ProxmoxMachine) bool { return m == nil })
+	e.until("deleted", 20, func(m *pxv1a1.ProxmoxVirtualMachine) bool { return m == nil })
 	if _, ok := e.px.Get(firstID); ok {
 		t.Error("clone leaked")
 	}
@@ -478,11 +478,11 @@ func TestVMMovedOutOfPoolIsLeftAlone(t *testing.T) {
 	e.px.VMs[firstID].Pool = "production"
 	before := len(e.px.Calls)
 
-	e.setParent(func(vm *kubevmv1a1.VirtualMachine) { vm.Spec.PowerState = kubevmv1a1.PowerStateOff })
+	e.setParent(func(vm *vmv1a1.VirtualMachine) { vm.Spec.PowerState = vmv1a1.PowerStateOff })
 	e.until("OutsidePool", 3, hasReason(pxv1a1.ConditionInfrastructureReady, pxv1a1.ReasonOutsidePool))
 
 	e.deleteMachine()
-	e.until("deleted", 5, func(m *pxv1a1.ProxmoxMachine) bool { return m == nil })
+	e.until("deleted", 5, func(m *pxv1a1.ProxmoxVirtualMachine) bool { return m == nil })
 	if after := e.px.Calls[before:]; len(after) != 0 {
 		t.Errorf("acted on a VM outside the pool: %v", after)
 	}
@@ -503,9 +503,9 @@ func TestNotAdoptedWithoutBackReference(t *testing.T) {
 
 func TestUnsupportedFieldsAreReported(t *testing.T) {
 	e := newEnv(t)
-	e.setParent(func(vm *kubevmv1a1.VirtualMachine) {
+	e.setParent(func(vm *vmv1a1.VirtualMachine) {
 		vm.Spec.InstanceType.Name = "large"
-		vm.Spec.Disks = []kubevmv1a1.DiskSpec{{Name: "data", Source: kubevmv1a1.DiskSource{Blank: true}}}
+		vm.Spec.Disks = []vmv1a1.DiskSpec{{Name: "data", Source: vmv1a1.DiskSource{Blank: true}}}
 	})
 	m := e.until("UnsupportedByProvider", 20,
 		hasReason(pxv1a1.ConditionUpToDate, pxv1a1.ReasonUnsupportedByProvider))
@@ -517,8 +517,8 @@ func TestUnsupportedFieldsAreReported(t *testing.T) {
 
 func TestStaticAddressNeedsPrefixLength(t *testing.T) {
 	e := newEnv(t)
-	e.setParent(func(vm *kubevmv1a1.VirtualMachine) {
-		vm.Spec.Network = &kubevmv1a1.NetworkSpec{Interfaces: []kubevmv1a1.NetworkInterfaceSpec{
+	e.setParent(func(vm *vmv1a1.VirtualMachine) {
+		vm.Spec.Network = &vmv1a1.NetworkSpec{Interfaces: []vmv1a1.NetworkInterfaceSpec{
 			{Name: "primary", Addresses: []string{"192.168.10.20"}},
 		}}
 	})
@@ -534,10 +534,10 @@ func TestStaticAddressAndPortableInterfaceName(t *testing.T) {
 	m.Spec.StaticIPPrefixLength = 24
 	m.Spec.Gateway = "192.168.10.1"
 	e := newEnv(t, parentVM(), m, secret())
-	e.setParent(func(vm *kubevmv1a1.VirtualMachine) {
-		vm.Spec.Network = &kubevmv1a1.NetworkSpec{
+	e.setParent(func(vm *vmv1a1.VirtualMachine) {
+		vm.Spec.Network = &vmv1a1.NetworkSpec{
 			Nameservers: []string{"1.1.1.1", "9.9.9.9"},
-			Interfaces: []kubevmv1a1.NetworkInterfaceSpec{
+			Interfaces: []vmv1a1.NetworkInterfaceSpec{
 				{Name: "primary", Addresses: []string{"192.168.10.20"}},
 			},
 		}
@@ -573,7 +573,7 @@ func TestLostStatusWriteDoesNotRepeatPowerOp(t *testing.T) {
 		{"start", func(e *env) {}, pxv1a1.OpStart, "start"},
 		{"shutdown", func(e *env) {
 			e.until("running", 20, isRunningWithAddress)
-			e.setParent(func(vm *kubevmv1a1.VirtualMachine) { vm.Spec.PowerState = kubevmv1a1.PowerStateOff })
+			e.setParent(func(vm *vmv1a1.VirtualMachine) { vm.Spec.PowerState = vmv1a1.PowerStateOff })
 		}, pxv1a1.OpShutdown, "shutdown"},
 		{"delete", func(e *env) {
 			e.until("running", 20, isRunningWithAddress)
@@ -586,7 +586,7 @@ func TestLostStatusWriteDoesNotRepeatPowerOp(t *testing.T) {
 			tc.setup(e)
 
 			lost := false
-			e.failStatusPatch = func(m *pxv1a1.ProxmoxMachine) error {
+			e.failStatusPatch = func(m *pxv1a1.ProxmoxVirtualMachine) error {
 				if !lost && m.Status.PendingOp == tc.op {
 					lost = true
 					return apierrors.NewServiceUnavailable("etcdserver: request timed out")
@@ -631,7 +631,7 @@ func TestDeleteSweepsDuplicateMarkerVMs(t *testing.T) {
 		Config: map[string]string{"description": "kubevm-uid=99999999-0000-0000-0000-000000000000"},
 	})
 	e.deleteMachine()
-	e.until("deleted", 20, func(m *pxv1a1.ProxmoxMachine) bool { return m == nil })
+	e.until("deleted", 20, func(m *pxv1a1.ProxmoxVirtualMachine) bool { return m == nil })
 	if got := nonTemplateVMs(e.px); len(got) != 1 || got[0] != 160 {
 		t.Errorf("VMs left = %v, want only the unrelated 160", got)
 	}
@@ -641,7 +641,7 @@ func TestDeleteWhileUnrecordedCloneIsInFlight(t *testing.T) {
 	e := newEnv(t)
 	e.px.TaskPolls = 4
 	lost := false
-	e.failStatusPatch = func(m *pxv1a1.ProxmoxMachine) error {
+	e.failStatusPatch = func(m *pxv1a1.ProxmoxVirtualMachine) error {
 		if !lost && m.Status.PendingOp == pxv1a1.OpClone && m.Status.PendingTask != "" {
 			lost = true
 			return apierrors.NewServiceUnavailable("etcdserver: request timed out")
@@ -655,7 +655,7 @@ func TestDeleteWhileUnrecordedCloneIsInFlight(t *testing.T) {
 		t.Fatal("the clone's status write was not intercepted")
 	}
 	e.deleteMachine()
-	e.until("deleted", 30, func(m *pxv1a1.ProxmoxMachine) bool { return m == nil })
+	e.until("deleted", 30, func(m *pxv1a1.ProxmoxVirtualMachine) bool { return m == nil })
 	if got := nonTemplateVMs(e.px); len(got) != 0 {
 		t.Errorf("VMs leaked: %v", got)
 	}
@@ -743,7 +743,7 @@ func TestDeleteWithStaleListingStopsOnce(t *testing.T) {
 	// The listing keeps saying "running" long after the stop lands.
 	e.px.ListedStatus[firstID] = "running"
 	e.deleteMachine()
-	e.until("deleted", 20, func(m *pxv1a1.ProxmoxMachine) bool { return m == nil })
+	e.until("deleted", 20, func(m *pxv1a1.ProxmoxVirtualMachine) bool { return m == nil })
 	if got := e.px.CallsWithPrefix("stop"); len(got) != 1 {
 		t.Errorf("stop calls = %v, want exactly one", got)
 	}

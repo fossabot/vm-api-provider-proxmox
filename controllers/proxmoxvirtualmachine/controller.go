@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 
-// Package proxmoxmachine reconciles a ProxmoxMachine into a Proxmox VE VM.
+// Package proxmoxvirtualmachine reconciles a ProxmoxVirtualMachine into a Proxmox VE VM.
 //
-// Split like the AWS provider the KubeVM guide describes (controller /
+// Split like the AWS provider the VM API guide describes (controller /
 // create / observe / power / addresses / delete) because Proxmox has the
 // same kinds of problem: every state change is an asynchronous task, VM
 // names are not unique, and /cluster/nextid can race.
-package proxmoxmachine
+package proxmoxvirtualmachine
 
 import (
 	"context"
@@ -31,7 +31,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	kubevmv1a1 "github.com/vmware-tanzu/vm-operator/external/kubevm/api/v1alpha1"
+	vmv1a1 "github.com/vm-api/vm-api/api/v1alpha1"
 
 	pxv1a1 "github.com/klarsmith/kubevm-provider-proxmox/api/v1alpha1"
 	"github.com/klarsmith/kubevm-provider-proxmox/internal/link"
@@ -39,7 +39,7 @@ import (
 )
 
 const (
-	// pollRequeueDelay matches the KubeVM core's own delay for transitional
+	// pollRequeueDelay matches the VM API core's own delay for transitional
 	// states.
 	pollRequeueDelay = 10 * time.Second
 
@@ -61,7 +61,7 @@ const (
 // proxmoxfake.Fake.
 type ClientFactory func(creds proxmox.Credentials) (proxmox.Client, error)
 
-// Reconciler turns a ProxmoxMachine into a Proxmox VM.
+// Reconciler turns a ProxmoxVirtualMachine into a Proxmox VM.
 type Reconciler struct {
 	client.Client
 
@@ -108,7 +108,7 @@ func backoffFor(failures int32) time.Duration {
 // start. The gate lives in status, not in a requeue delay, because any
 // event (a status write, a VirtualMachine edit) triggers a reconcile
 // immediately and would otherwise retry at once.
-func (r *Reconciler) recordTaskFailure(m *pxv1a1.ProxmoxMachine, msg string) {
+func (r *Reconciler) recordTaskFailure(m *pxv1a1.ProxmoxVirtualMachine, msg string) {
 	m.Status.ConsecutiveFailures++
 	m.Status.LastFailure = msg
 	next := metav1.NewTime(r.now().Add(backoffFor(m.Status.ConsecutiveFailures)).Truncate(time.Second))
@@ -116,14 +116,14 @@ func (r *Reconciler) recordTaskFailure(m *pxv1a1.ProxmoxMachine, msg string) {
 }
 
 // recordTaskSuccess clears the failure streak.
-func recordTaskSuccess(m *pxv1a1.ProxmoxMachine) {
+func recordTaskSuccess(m *pxv1a1.ProxmoxVirtualMachine) {
 	m.Status.ConsecutiveFailures = 0
 	m.Status.LastFailure = ""
 	m.Status.NextAttempt = nil
 }
 
 // waitRemaining is how long until another task may start; 0 means now.
-func (r *Reconciler) waitRemaining(m *pxv1a1.ProxmoxMachine) time.Duration {
+func (r *Reconciler) waitRemaining(m *pxv1a1.ProxmoxVirtualMachine) time.Duration {
 	if m.Status.NextAttempt == nil {
 		return 0
 	}
@@ -131,7 +131,7 @@ func (r *Reconciler) waitRemaining(m *pxv1a1.ProxmoxMachine) time.Duration {
 }
 
 // failureMessage describes the failure streak for conditions.
-func (r *Reconciler) failureMessage(m *pxv1a1.ProxmoxMachine) string {
+func (r *Reconciler) failureMessage(m *pxv1a1.ProxmoxVirtualMachine) string {
 	msg := fmt.Sprintf("%s (failed %d time(s) in a row)", m.Status.LastFailure, m.Status.ConsecutiveFailures)
 	if m.Status.NextAttempt != nil {
 		msg += "; next attempt at " + m.Status.NextAttempt.UTC().Format(time.RFC3339)
@@ -146,14 +146,14 @@ func (r *Reconciler) pollDelay() time.Duration {
 	return pollRequeueDelay
 }
 
-// +kubebuilder:rbac:groups=infrastructure.kube-vm.io,resources=proxmoxmachines,verbs=get;list;watch;patch;update
-// +kubebuilder:rbac:groups=infrastructure.kube-vm.io,resources=proxmoxmachines/status,verbs=get;patch;update
-// +kubebuilder:rbac:groups=kube-vm.io,resources=virtualmachines,verbs=get;list;watch;patch
+// +kubebuilder:rbac:groups=infrastructure.proxmox.vm-api.io,resources=proxmoxvirtualmachines,verbs=get;list;watch;patch;update
+// +kubebuilder:rbac:groups=infrastructure.proxmox.vm-api.io,resources=proxmoxvirtualmachines/status,verbs=get;patch;update
+// +kubebuilder:rbac:groups=vm-api.io,resources=virtualmachines,verbs=get;list;watch;patch
 // +kubebuilder:rbac:groups="",resources=secrets,verbs=get
 
-// Reconcile drives one ProxmoxMachine towards what its parent asks for.
+// Reconcile drives one ProxmoxVirtualMachine towards what its parent asks for.
 func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
-	m := &pxv1a1.ProxmoxMachine{}
+	m := &pxv1a1.ProxmoxVirtualMachine{}
 	if err := r.Get(ctx, req.NamespacedName, m); err != nil {
 		return ctrl.Result{}, client.IgnoreNotFound(err)
 	}
@@ -163,7 +163,7 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	return r.reconcileNormal(ctx, m)
 }
 
-func (r *Reconciler) reconcileNormal(ctx context.Context, m *pxv1a1.ProxmoxMachine) (ctrl.Result, error) {
+func (r *Reconciler) reconcileNormal(ctx context.Context, m *pxv1a1.ProxmoxVirtualMachine) (ctrl.Result, error) {
 	// No Proxmox call before the link is confirmed mutual.
 	named := m.GetAnnotations()[pxv1a1.AnnotationKey]
 	parent, err := link.ParentOf(ctx, r.Client, m)
@@ -178,7 +178,7 @@ func (r *Reconciler) reconcileNormal(ctx context.Context, m *pxv1a1.ProxmoxMachi
 				named, pxv1a1.AnnotationKey))
 	case errors.Is(err, link.ErrNotMutual):
 		return ctrl.Result{}, r.markNotReady(ctx, m, pxv1a1.ReasonNotAdopted,
-			fmt.Sprintf("VirtualMachine %q does not name this ProxmoxMachine in spec.infrastructureRef; "+
+			fmt.Sprintf("VirtualMachine %q does not name this ProxmoxVirtualMachine in spec.infrastructureRef; "+
 				"a link needs both sides", named))
 	case err != nil:
 		return ctrl.Result{}, err
@@ -224,7 +224,7 @@ func (r *Reconciler) reconcileNormal(ctx context.Context, m *pxv1a1.ProxmoxMachi
 }
 
 // validate checks what can be checked without calling Proxmox.
-func (r *Reconciler) validate(m *pxv1a1.ProxmoxMachine) (reason, message string) {
+func (r *Reconciler) validate(m *pxv1a1.ProxmoxVirtualMachine) (reason, message string) {
 	if m.Spec.Pool != r.AllowedPool {
 		return pxv1a1.ReasonOutsidePool, fmt.Sprintf(
 			"spec.pool is %q, but this controller only acts in pool %q", m.Spec.Pool, r.AllowedPool)
@@ -238,7 +238,7 @@ func (r *Reconciler) validate(m *pxv1a1.ProxmoxMachine) (reason, message string)
 	}
 	for _, ifc := range m.Spec.Interfaces {
 		if len(ifc.Addresses) > 0 && m.Spec.StaticIPPrefixLength == 0 {
-			// KubeVM addresses carry no prefix; Proxmox ipconfigN needs one.
+			// VM API addresses carry no prefix; Proxmox ipconfigN needs one.
 			return pxv1a1.ReasonInvalidConfiguration, fmt.Sprintf(
 				"interface %q has static addresses, but spec.staticIPPrefixLength is not set", ifc.Name)
 		}
@@ -247,7 +247,7 @@ func (r *Reconciler) validate(m *pxv1a1.ProxmoxMachine) (reason, message string)
 }
 
 // proxmoxClient reads the credentials Secret and builds a client.
-func (r *Reconciler) proxmoxClient(ctx context.Context, m *pxv1a1.ProxmoxMachine) (proxmox.Client, error) {
+func (r *Reconciler) proxmoxClient(ctx context.Context, m *pxv1a1.ProxmoxVirtualMachine) (proxmox.Client, error) {
 	s := &corev1.Secret{}
 	key := client.ObjectKey{Namespace: m.Namespace, Name: m.Spec.CredentialsSecretRef.Name}
 	if err := r.Get(ctx, key, s); err != nil {
@@ -292,7 +292,7 @@ func (r *Reconciler) cachedHTTPClient(c proxmox.Credentials) (proxmox.Client, er
 // error, so controller-runtime retries with its own exponential backoff.
 // Secrets are not watched; without the retry a Secret created or fixed
 // later would go unnoticed until the next resync.
-func (r *Reconciler) credentialsError(ctx context.Context, m *pxv1a1.ProxmoxMachine,
+func (r *Reconciler) credentialsError(ctx context.Context, m *pxv1a1.ProxmoxVirtualMachine,
 	prefix string, err error) error {
 
 	if merr := r.markNotReady(ctx, m, pxv1a1.ReasonInvalidConfiguration, prefix+err.Error()); merr != nil {
@@ -303,13 +303,13 @@ func (r *Reconciler) credentialsError(ctx context.Context, m *pxv1a1.ProxmoxMach
 
 // claim adds the finalizer before any Proxmox call, so a VM is never
 // created for an object that could be deleted without cleanup.
-func (r *Reconciler) claim(ctx context.Context, m *pxv1a1.ProxmoxMachine) error {
+func (r *Reconciler) claim(ctx context.Context, m *pxv1a1.ProxmoxVirtualMachine) error {
 	base := m.DeepCopy()
 	controllerutil.AddFinalizer(m, pxv1a1.Finalizer)
 	return r.patchIfChanged(ctx, m, base)
 }
 
-func (r *Reconciler) patchIfChanged(ctx context.Context, m, base *pxv1a1.ProxmoxMachine) error {
+func (r *Reconciler) patchIfChanged(ctx context.Context, m, base *pxv1a1.ProxmoxVirtualMachine) error {
 	if equality.Semantic.DeepEqual(base, m) {
 		return nil
 	}
@@ -320,7 +320,7 @@ func (r *Reconciler) patchIfChanged(ctx context.Context, m, base *pxv1a1.Proxmox
 	return nil
 }
 
-func (r *Reconciler) patchStatusIfChanged(ctx context.Context, m, base *pxv1a1.ProxmoxMachine) error {
+func (r *Reconciler) patchStatusIfChanged(ctx context.Context, m, base *pxv1a1.ProxmoxVirtualMachine) error {
 	if equality.Semantic.DeepEqual(base.Status, m.Status) {
 		return nil
 	}
@@ -338,10 +338,10 @@ func (r *Reconciler) patchStatusIfChanged(ctx context.Context, m, base *pxv1a1.P
 // would always conflict.
 type statusWriter struct {
 	r    *Reconciler
-	base *pxv1a1.ProxmoxMachine
+	base *pxv1a1.ProxmoxVirtualMachine
 }
 
-func (r *Reconciler) newStatusWriter(m *pxv1a1.ProxmoxMachine) *statusWriter {
+func (r *Reconciler) newStatusWriter(m *pxv1a1.ProxmoxVirtualMachine) *statusWriter {
 	return &statusWriter{r: r, base: m.DeepCopy()}
 }
 
@@ -350,18 +350,18 @@ func (r *Reconciler) newStatusWriter(m *pxv1a1.ProxmoxMachine) *statusWriter {
 // A conflict is retried against the object's current resourceVersion, but
 // only when the stored status is still the one this reconcile started
 // from: then the conflicting write touched something else (usually the
-// KubeVM core adding its owner reference). If the status itself moved on,
+// VM API core adding its owner reference). If the status itself moved on,
 // this reconcile worked from a stale copy and its decisions (a reserved
 // VMID, say) must not overwrite newer ones; the conflict is returned and
 // the object reconciled afresh. Without the retry the first reconcile
 // nearly always lost the status write that records the clone task.
-func (w *statusWriter) flush(ctx context.Context, m *pxv1a1.ProxmoxMachine) error {
+func (w *statusWriter) flush(ctx context.Context, m *pxv1a1.ProxmoxVirtualMachine) error {
 	err := retry.RetryOnConflict(retry.DefaultRetry, func() error {
 		err := w.r.patchStatusIfChanged(ctx, m, w.base)
 		if !apierrors.IsConflict(err) {
 			return err
 		}
-		fresh := &pxv1a1.ProxmoxMachine{}
+		fresh := &pxv1a1.ProxmoxVirtualMachine{}
 		if gerr := w.r.Get(ctx, client.ObjectKeyFromObject(m), fresh); gerr != nil {
 			return gerr
 		}
@@ -380,14 +380,14 @@ func (w *statusWriter) flush(ctx context.Context, m *pxv1a1.ProxmoxMachine) erro
 	return nil
 }
 
-func (r *Reconciler) markNotReady(ctx context.Context, m *pxv1a1.ProxmoxMachine, reason, message string) error {
+func (r *Reconciler) markNotReady(ctx context.Context, m *pxv1a1.ProxmoxVirtualMachine, reason, message string) error {
 	base := m.DeepCopy()
 	setCondition(m, notReady(reason, message))
 	return r.patchStatusIfChanged(ctx, m, base)
 }
 
 // setCondition upserts one condition by type.
-func setCondition(m *pxv1a1.ProxmoxMachine, c metav1.Condition) {
+func setCondition(m *pxv1a1.ProxmoxVirtualMachine, c metav1.Condition) {
 	c.ObservedGeneration = m.Generation
 	m.Status.ObservedGeneration = m.Generation
 	conds := &m.Status.Conditions
@@ -430,19 +430,19 @@ func (r *Reconciler) SetupWithManager(mgr ctrl.Manager) error {
 		return errors.New("AllowedPool must be set")
 	}
 	return ctrl.NewControllerManagedBy(mgr).
-		For(&pxv1a1.ProxmoxMachine{}).
+		For(&pxv1a1.ProxmoxVirtualMachine{}).
 		// Spec edits bump the generation; the core's status writes and our
 		// own nudge annotation do not, and must not cost a Proxmox round.
-		Watches(&kubevmv1a1.VirtualMachine{},
+		Watches(&vmv1a1.VirtualMachine{},
 			handler.EnqueueRequestsFromMapFunc(machineForVirtualMachine),
 			builder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		Complete(r)
 }
 
-// machineForVirtualMachine maps a VirtualMachine edit to the ProxmoxMachine
+// machineForVirtualMachine maps a VirtualMachine edit to the ProxmoxVirtualMachine
 // it names.
 func machineForVirtualMachine(_ context.Context, o client.Object) []reconcile.Request {
-	vm, ok := o.(*kubevmv1a1.VirtualMachine)
+	vm, ok := o.(*vmv1a1.VirtualMachine)
 	if !ok {
 		return nil
 	}

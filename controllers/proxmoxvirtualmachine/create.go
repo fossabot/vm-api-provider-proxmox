@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
-package proxmoxmachine
+package proxmoxvirtualmachine
 
 import (
 	"context"
@@ -16,22 +16,22 @@ import (
 
 // markerPrefix starts the identity line written into a cloned VM's
 // description. Proxmox VM names are not unique and tags cannot hold "=", so
-// the ProxmoxMachine UID goes into the description, which the clone call
+// the ProxmoxVirtualMachine UID goes into the description, which the clone call
 // writes atomically with the new VM's config.
 const markerPrefix = "kubevm-uid="
 
-func marker(m *pxv1a1.ProxmoxMachine) string {
+func marker(m *pxv1a1.ProxmoxVirtualMachine) string {
 	return markerPrefix + string(m.UID)
 }
 
-func description(m *pxv1a1.ProxmoxMachine) string {
-	return fmt.Sprintf("%s\nManaged by kubevm-provider-proxmox for ProxmoxMachine %s/%s. "+
+func description(m *pxv1a1.ProxmoxVirtualMachine) string {
+	return fmt.Sprintf("%s\nManaged by kubevm-provider-proxmox for ProxmoxVirtualMachine %s/%s. "+
 		"Do not edit the line above.", marker(m), m.Namespace, m.Name)
 }
 
 // vmName is the Proxmox VM name, which Proxmox cloud-init also uses as the
 // guest hostname.
-func vmName(m *pxv1a1.ProxmoxMachine) string {
+func vmName(m *pxv1a1.ProxmoxVirtualMachine) string {
 	if m.Spec.HostName != "" {
 		return m.Spec.HostName
 	}
@@ -39,7 +39,7 @@ func vmName(m *pxv1a1.ProxmoxMachine) string {
 }
 
 // hasMarker reports whether a VM config carries this object's identity line.
-func hasMarker(m *pxv1a1.ProxmoxMachine, cfg map[string]string) bool {
+func hasMarker(m *pxv1a1.ProxmoxVirtualMachine, cfg map[string]string) bool {
 	want := marker(m)
 	for _, line := range strings.Split(cfg["description"], "\n") {
 		if strings.TrimSpace(line) == want {
@@ -52,7 +52,7 @@ func hasMarker(m *pxv1a1.ProxmoxMachine, cfg map[string]string) bool {
 // findAllByMarker returns every VM in the allowed pool whose description
 // carries this object's UID. Only pool members are read, so a VM outside the
 // pool can never be adopted or deleted.
-func (r *Reconciler) findAllByMarker(ctx context.Context, m *pxv1a1.ProxmoxMachine,
+func (r *Reconciler) findAllByMarker(ctx context.Context, m *pxv1a1.ProxmoxVirtualMachine,
 	px proxmox.Client, vms []proxmox.VM) ([]*proxmox.VM, error) {
 
 	var out []*proxmox.VM
@@ -76,7 +76,7 @@ func (r *Reconciler) findAllByMarker(ctx context.Context, m *pxv1a1.ProxmoxMachi
 }
 
 // findByMarker returns the first VM findAllByMarker finds, or nil.
-func (r *Reconciler) findByMarker(ctx context.Context, m *pxv1a1.ProxmoxMachine,
+func (r *Reconciler) findByMarker(ctx context.Context, m *pxv1a1.ProxmoxVirtualMachine,
 	px proxmox.Client, vms []proxmox.VM) (*proxmox.VM, error) {
 
 	all, err := r.findAllByMarker(ctx, m, px, vms)
@@ -94,7 +94,7 @@ func (r *Reconciler) findByMarker(ctx context.Context, m *pxv1a1.ProxmoxMachine,
 // Found on real PVE 9.2: a VM is not a member of its pool until its clone
 // task finishes, so a marker lookup restricted to the pool cannot see a
 // clone in flight. Recovering by lookup alone cloned the template twice.
-func (r *Reconciler) reserveVMID(ctx context.Context, m *pxv1a1.ProxmoxMachine,
+func (r *Reconciler) reserveVMID(ctx context.Context, m *pxv1a1.ProxmoxVirtualMachine,
 	px proxmox.Client, sw *statusWriter) error {
 
 	newID, err := px.NextID(ctx)
@@ -110,7 +110,7 @@ func (r *Reconciler) reserveVMID(ctx context.Context, m *pxv1a1.ProxmoxMachine,
 }
 
 // create clones the template into the reserved VMID in the allowed pool.
-func (r *Reconciler) create(ctx context.Context, m *pxv1a1.ProxmoxMachine,
+func (r *Reconciler) create(ctx context.Context, m *pxv1a1.ProxmoxVirtualMachine,
 	px proxmox.Client, vms []proxmox.VM, sw *statusWriter) (ctrl.Result, error) {
 
 	var tmpl *proxmox.VM
@@ -187,7 +187,7 @@ func (r *Reconciler) create(ctx context.Context, m *pxv1a1.ProxmoxMachine,
 // seconds the resource listing can lag.
 const cloneRefusalLimit = 3
 
-func releaseReservation(m *pxv1a1.ProxmoxMachine, msg string) {
+func releaseReservation(m *pxv1a1.ProxmoxVirtualMachine, msg string) {
 	m.Status.VMID, m.Status.PendingOp, m.Status.PendingTask, m.Status.CloneRefusals = 0, "", "", 0
 	setCondition(m, notReady(pxv1a1.ReasonProvisioning, msg))
 }
@@ -205,7 +205,7 @@ func containerHolds(vms []proxmox.VM, vmid int) bool {
 // resumeClone handles a reserved VMID whose clone UPID was never recorded:
 // the clone was not sent yet, is still running, finished, or the ID went to
 // someone else. done is true once the clone is known complete.
-func (r *Reconciler) resumeClone(ctx context.Context, m *pxv1a1.ProxmoxMachine,
+func (r *Reconciler) resumeClone(ctx context.Context, m *pxv1a1.ProxmoxVirtualMachine,
 	px proxmox.Client, vms []proxmox.VM, sw *statusWriter) (ctrl.Result, bool, error) {
 
 	vm := byID(vms, m.Status.VMID) // any pool: a VM mid-clone has none yet
